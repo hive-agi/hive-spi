@@ -40,6 +40,17 @@ contribute a version conflict to a consumer's tree.
   for the Noop, for a host that lacks the extension and for a host whose
   propagation throws. `IProjectScope`, `IDiscStaleness` and `noop` are
   untouched, so every existing implementation keeps working. Minor.
+- `hive-spi.guard.okf`: the OKF v0.2 GuardRule profile. It provides malli
+  schemas for a GuardRule concept document (`OkfGuardDoc`, `Frontmatter`,
+  `GuardBlock`, `Verified`, `Source`) and the pure functions `rule->okf-doc`
+  and `okf-doc->rule`. Each document holds one rule: the rule's EDN sits in a
+  fenced ```guard-rule block in the body, and a `guard` block in the
+  frontmatter carries id, phases, verdict and requires_preds derived from it.
+  `verified` records the examples-oracle results and `sources` cites the
+  originating memory ids. Reading tolerates unknown keys and unknown concept
+  types, and a document whose `guard` block disagrees with its rule throws.
+  The profile is described in `docs/okf-guard-profile.md`. A new namespace,
+  so minor.
 
 ## [1.0.0]
 
