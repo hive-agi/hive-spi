@@ -379,3 +379,52 @@
   (let [fm (:frontmatter doc)]
     (str "* [" (:title fm) "](/" (str/replace path #"^/+" "") ")"
          (when-let [d (:description fm)] (str " - " d)))))
+
+;;; ===========================================================================
+;;; Contracts
+;;; ===========================================================================
+
+(def DocOpts
+  "The opts map `rule->okf-doc` reads (see its docstring)."
+  [:map {:closed false}
+   [:prose {:optional true} [:maybe :string]]
+   [:title {:optional true} :string]
+   [:description {:optional true} :string]
+   [:tags {:optional true} [:sequential :string]]
+   [:status {:optional true} [:enum "draft" "stable" "deprecated"]]
+   [:verified {:optional true} Verified]
+   [:sources {:optional true} [:vector Source]]
+   [:frontmatter {:optional true} [:map-of :keyword :any]]])
+
+(def DerivedDoc
+  "What `rule->okf-doc` guarantees whatever extra frontmatter it merges: the
+   profile keys it writes itself win. A full `OkfGuardDoc` for clean opts."
+  [:map
+   [:frontmatter [:map {:closed false}
+                  [:type [:= concept-type]]
+                  [:title :string]
+                  [:description :string]
+                  [:tags [:vector :string]]
+                  [:guard GuardBlock]]]
+   [:body :string]])
+
+(m/=> valid-doc? [:=> [:cat :any] :boolean])
+(m/=> explain-doc [:=> [:cat :any] [:maybe :map]])
+(m/=> kw->str [:=> [:cat :keyword] :string])
+(m/=> guard-rule-concept? [:=> [:cat [:maybe :map]] :boolean])
+(m/=> verified-list [:=> [:cat [:maybe [:or :map [:sequential :map]]]] [:vector :map]])
+(m/=> concept-id [:=> [:cat :string] :string])
+(m/=> rule-concept-path [:=> [:cat [:map [:rule/id :keyword]]] [:re #"^.+\.md$"]])
+(m/=> requires-preds [:=> [:cat [:maybe :map]] [:vector :string]])
+(m/=> guard-block [:=> [:cat r/GuardRule] GuardBlock])
+(m/=> citation-sources [:=> [:cat r/GuardRule] [:vector Source]])
+(m/=> canonical-rule [:=> [:cat :map] :map])
+(m/=> render-rule-edn [:=> [:cat :map] [:string {:min 3}]])
+(m/=> render-body [:=> [:cat [:maybe :string] :map] :string])
+(m/=> extract-rule-edn [:=> [:cat :any] [:maybe :string]])
+(m/=> body-prose [:=> [:cat :string] :string])
+(m/=> rule->okf-doc [:function
+                     [:=> [:cat :map] DerivedDoc]
+                     [:=> [:cat :map [:maybe [:or :string DocOpts]]] DerivedDoc]])
+(m/=> okf-doc->rule [:=> [:cat :map] r/GuardRule])
+(m/=> index-entry [:=> [:cat :string [:map [:frontmatter :map]]] [:re #"^\* \[.*$"]])
