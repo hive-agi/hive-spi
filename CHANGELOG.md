@@ -50,6 +50,14 @@ contribute a version conflict to a consumer's tree.
     the suite in this repo's tests.
   The await namespaces ship as source and stay out of
   `:aot/source-namespaces`.
+- Guard rule scope. `GuardRule` takes two optional keys,
+  `:rule/projects #{string}` and `:rule/agent-kinds #{keyword}`, and
+  `GuardEvent` takes the matching optional `:project/ids` (the touched HCR
+  project plus its ancestors) and `:agent/kind` (`:coordinator`, `:ling`,
+  `:human-session`, ...). `hive-spi.guard.rule/candidate?` now also checks
+  `applies-to-projects?` and `applies-to-agent-kind?`. A scope that is absent
+  or empty means everywhere, so existing rules are unchanged. A scoped rule
+  never fires on an event whose host left those keys unresolved.
 - `hive-spi.schema.typed-contract/ann-op`: `(tc/ann-op f)` after `(m/=> f ..)`
   derives the Typed Clojure `t/ann` from the registered contract, so the malli
   and typed rungs share one source. It expands to nil unless the run sets
@@ -78,6 +86,19 @@ contribute a version conflict to a consumer's tree.
 - `hive-spi.memory.conformance/skip-reason`: the pure skip decision the
   runner reports. Skips are now logged through `hive-spi.log.ports` instead
   of printed to stdout.
+- `hive-spi.working-memory`: the shared working-memory contract for a swarm
+  subgroup coordinating on one kanban card or epic. `IWorkingMemoryStore`
+  (`get-entry`, `put-cas!`, `watch!`, `delta-since`) with a per-key REVISION a
+  compare-and-set is judged against and a delta that RE-DELIVERS an edited key
+  (which a timestamp or append-only cursor would miss); `IConsolidation`
+  (`consolidate!`, the terminal-entry fold into long-term memory) and
+  `IActivation` (`activate`, the bundle a spawned ling starts from).
+  `hive-spi.working-memory.ports` carries the `WorkingEntry` and delta schemas;
+  `.entry` the pure entry helpers; `.lifecycle` the status transitions as a
+  CLOSED data table; `.registry` the single-slot injection point; and
+  `.conformance` the executable store contract. Contracts only — no engine,
+  no backend, no IO; the reference in-memory store is test-only. Minor: new
+  protocols, so nothing existing changes.
 
 - `hive-spi.embeddings.space`: the EmbeddingSpace value layer, moved here
   from hive-mcp.embeddings.space so a vector-store backend can stamp, admit
