@@ -24,6 +24,28 @@ contribute a version conflict to a consumer's tree.
 
 ### Added
 
+- `hive-spi.artifact.record`: `ArtifactRecord`, one swarm work product as
+  data (path, kind, sha256, bytes, UTC instant, lane, optional run, card,
+  mode, retention), so a lane's files can be registered, queried and expired
+  through hive memory instead of living in ad hoc folders. Pure leaf: schemas,
+  a total `from-manifest-line` mapper for the lines the funeraria harness
+  already appends to `artifacts.manifest.edn` (unqualified keys map onto the
+  qualified record), `record->tags`, `sha12`, `valid?` and `explain`.
+  - `ArtifactKind` is closed (`:screenshot :transcript :log :table :patch
+    :data :report-binary :other`). A line with an unknown kind is refused;
+    a registry must quarantine the file it names and never reap it.
+  - `LaneId` and `CardId` are tag-safe (`[A-Za-z0-9][A-Za-z0-9._-]{0,127}`);
+    a bad id is an error value, never slugged, so `record->tags` cannot
+    inject a comma, colon or newline into a stored tag.
+  - Every string schema matches the WHOLE string, so a trailing newline is
+    refused on the JVM and in JS alike. `AbsolutePath` is lexically
+    normalised (no `.`, `..`, `//`, NUL, CR or LF); containment under the
+    artifact root is the registry's check.
+  - `from-manifest-line` is total over sorted maps, string keys and non-map
+    input, drops nil optional keys, maps `#inst` values to ISO-8601 UTC text,
+    renders an integer mode in octal and bounds the strings it echoes in an
+    error. Order records by the parsed instant, not the string.
+  Additive: a new namespace, no existing name changes.
 - `hive-spi.await.*`: the single-shot await probe contract, so a concrete
   await source ships as an addon and the host's poll engine waits on it
   without naming its backend.
