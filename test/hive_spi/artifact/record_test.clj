@@ -11,7 +11,6 @@
             [clojure.test.check.generators :as gen]
             [clojure.test.check.properties :as prop]
             [hive-dsl.result :as r]
-            [hive-schemas.test :as hst]
             [hive-spi.artifact.record :as rec]
             [malli.core :as m]
             [malli.generator :as mg]
@@ -223,33 +222,29 @@
 
 ;; --- trifectas and properties -----------------------------------------------
 
-(hst/deftrifecta-from-schema sha12-contract
-  hive-spi.artifact.record/sha12
-  {:in  [:cat rec/Sha256Hex]
-   :out [:re #"^[0-9a-f]{12}$"]
-   :rel (fn [[s] out] (and (= 12 (count out)) (str/starts-with? s out)))
-   :num-tests 50})
+(defspec sha12-contract 50
+  (prop/for-all [s (mg/generator rec/Sha256Hex)]
+    (let [out (rec/sha12 s)]
+      (and (m/validate [:re #"^[0-9a-f]{12}$"] out)
+           (str/starts-with? s out)))))
 
-(hst/deftrifecta-from-schema record->tags-contract
-  hive-spi.artifact.record/record->tags
-  {:in  [:cat rec/ArtifactRecord]
-   :out [:vector :string]
-   :rel (fn [[record] out]
-          (and (str/starts-with? (nth out 0) "lane:")
-               (= (str "kind:" (name (:artifact/kind record))) (nth out 1))
-               (= (str "sha:" (rec/sha12 (:artifact/sha256 record))) (nth out 2))
-               (= (boolean (:card/id record))
-                  (boolean (some #(str/starts-with? % "card:") out)))
-               (= (true? (:artifact/sensitive? record))
-                  (boolean (some #{"sensitive"} out)))))
-   :num-tests 50})
+(defspec record->tags-contract 50
+  (prop/for-all [record (mg/generator rec/ArtifactRecord)]
+    (let [out (rec/record->tags record)]
+      (and (vector? out)
+           (every? string? out)
+           (str/starts-with? (nth out 0) "lane:")
+           (= (str "kind:" (name (:artifact/kind record))) (nth out 1))
+           (= (str "sha:" (rec/sha12 (:artifact/sha256 record))) (nth out 2))
+           (= (boolean (:card/id record))
+              (boolean (some #(str/starts-with? % "card:") out)))
+           (= (true? (:artifact/sensitive? record))
+              (boolean (some #{"sensitive"} out)))))))
 
-(hst/deftrifecta-from-schema valid?-contract
-  hive-spi.artifact.record/valid?
-  {:in  [:or rec/ArtifactRecord :any]
-   :out :boolean
-   :rel (fn [x out] (= out (m/validate rec/ArtifactRecord x)))
-   :num-tests 50})
+(defspec valid?-contract 50
+  (prop/for-all [x (gen/one-of [(mg/generator rec/ArtifactRecord)
+                                gen/any-printable-equatable])]
+    (= (rec/valid? x) (m/validate rec/ArtifactRecord x))))
 
 (defspec generated-records-conform 100
   (prop/for-all [record (mg/generator rec/ArtifactRecord)]
