@@ -327,16 +327,94 @@
                 "Sun Nov 15 22:02:41 UTC 2026" "2026-11-15T22:02:41Z\n"]]
       (is (r/err? (rec/from-manifest-line (assoc minimal :artifact/at at) nil)) at))))
 
-(deftest mode-is-text-or-an-octal-number
-  (is (= "600" (-> (rec/from-manifest-line (assoc (unqualify minimal) :mode 0600) "l")
-                   :ok :artifact/mode)))
-  (is (= "644" (-> (rec/from-manifest-line (assoc (unqualify minimal) :mode 0644) "l")
-                   :ok :artifact/mode)))
-  (is (= "600" (-> (rec/from-manifest-line (assoc (unqualify minimal) :mode "600") "l")
-                   :ok :artifact/mode)))
-  (doseq [bad [-1 :600 [6 0 0] 1.5 "rw" "60000" 99999 "600\n"]]
+(deftest mode-is-text-never-a-guessed-number
+  (testing "text modes are kept as written"
+    (doseq [s ["600" "0600" "644" "0644" "044" "000"]]
+      (is (= s (-> (rec/from-manifest-line (assoc (unqualify minimal) :mode s) "l")
+                   :ok :artifact/mode))
+          (pr-str s))))
+  (testing "an integer is refused, never stored as a different permission"
+    (doseq [n [600 0600 0644 644 0 -1 99999]]
+      (let [res (rec/from-manifest-line (assoc (unqualify minimal) :mode n) "l")]
+        (is (= :artifact/invalid-record (:error res)) (pr-str n))
+        (is (contains? (:explanation res) :artifact/mode) (pr-str n))
+        (is (= n (get-in res [:candidate :artifact/mode])) (pr-str n)))))
+  (testing "a BigInt names the key and does not throw"
+    (let [res (rec/from-manifest-line
+               (assoc (unqualify minimal) :mode 100000000000000000000N) "l")]
+      (is (= :artifact/invalid-record (:error res)))
+      (is (contains? (:explanation res) :artifact/mode))))
+  (doseq [bad [:600 [6 0 0] 1.5 "rw" "60000" "600\n"]]
     (is (r/err? (rec/from-manifest-line (assoc (unqualify minimal) :mode bad) "l"))
         (pr-str bad))))
+
+(deftest refusals-name-the-rule-not-unknown-error
+  (let [msgs (fn [k v]
+               (-> (rec/from-manifest-line (assoc minimal k v) nil)
+                   :explanation (get k)))
+        cases [[:artifact/sha256 "zz" #"sha256"]
+               [:artifact/path "rel" #"path"]
+               [:artifact/path "/x/../y" #"path"]
+               [:artifact/at "x" #"instant"]
+               [:lane/id "a,b" #"lane id"]
+               [:card/id "a b" #"card id"]
+               [:run/id "a b" #"run id"]
+               [:artifact/mode "9" #"file mode"]
+               [:artifact/id " " #"non-blank"]]]
+    (doseq [[k v re] cases]
+      (let [ms (msgs k v)]
+        (is (seq ms) (pr-str [k v]))
+        (is (every? #(re-find re %) ms) (pr-str [k v ms]))
+        (is (not-any? #(re-find #"unknown error" %) ms) (pr-str [k v ms]))))
+    (testing "the lane message names the allowed alphabet"
+      (is (some #(re-find #"A-Za-z0-9" %) (msgs :lane/id "a,b"))))))
+
+(deftest run-id-is-tag-safe
+  (doseq [ok ["AGT-1125R4" "smoke-20261115" "RUN-1" "a.b_c-d"]]
+    (is (m/validate rec/RunId ok) ok)
+    (is (= ok (-> (rec/from-manifest-line (assoc minimal :run/id ok) nil) :ok :run/id)) ok)
+    (is (= ok (-> (rec/from-manifest-line (assoc (unqualify minimal) :run/id ok) "l")
+                  :ok :run/id)) ok))
+  (doseq [bad ["run,scope:project:evil" "AGT-1125R4\n" "\u2028" "\u2003" "a b" "" "-a"
+               (apply str (repeat 129 "a"))]]
+    (is (= :artifact/invalid-record
+           (:error (rec/from-manifest-line (assoc minimal :run/id bad) nil)))
+        (pr-str bad))))
+
+(deftest nonblank-is-the-same-on-every-host
+  (doseq [bad ["\u2003" "\u3000" "\u2028" "\u180e" "\u1680" "\u2000" "\u205f" "\u0085"
+               "a\nb" "a\rb" "a\u0000b" "a\u2028b" "AGT-1125R4\n"]]
+    (is (not (m/validate rec/NonBlank bad)) (pr-str bad)))
+  (is (m/validate rec/NonBlank "a b")))
+
+(deftest the-sensitive-flag-is-never-dropped-silently
+  (testing "known spellings map onto :artifact/sensitive?"
+    (doseq [k ["sensitive?" "sensitive" "artifact/sensitive?" :sensitive :sensitive?
+               :artifact/sensitive?]]
+      (let [res (rec/from-manifest-line (assoc minimal k true) nil)]
+        (is (true? (-> res :ok :artifact/sensitive?)) (pr-str k))
+        (is (some #{"sensitive"} (rec/record->tags (:ok res))) (pr-str k)))))
+  (testing "a misspelling of the flag is an error value naming the key"
+    (doseq [k [:artifact/sensitve? :artifacts/sensitive? :sensitiv "sensitve"
+               "artifact/sensitve?" :Sensitive-data :artifact/sensative]]
+      (let [res (rec/from-manifest-line (assoc minimal k true) nil)]
+        (is (= :artifact/invalid-record (:error res)) (pr-str k))
+        (is (seq (:explanation res)) (pr-str k)))))
+  (testing "other unknown keys are still dropped"
+    (is (= {:ok minimal} (rec/from-manifest-line (assoc minimal :stray 1 "x" 2) nil)))))
+
+(deftest locale-does-not-change-kind-parsing
+  (doseq [k ["REPORT-BINARY" "TRANSCRIPT" "Screenshot" :LOG :Report-Binary]]
+    (is (r/ok? (rec/from-manifest-line (assoc (unqualify minimal) :kind k) "l"))
+        (pr-str k)))
+  (let [old (java.util.Locale/getDefault)]
+    (try
+      (java.util.Locale/setDefault (java.util.Locale. "tr" "TR"))
+      (doseq [k ["REPORT-BINARY" "TRANSCRIPT" "LOG" :TABLE :PATCH]]
+        (is (r/ok? (rec/from-manifest-line (assoc (unqualify minimal) :kind k) "l"))
+            (pr-str k)))
+      (finally (java.util.Locale/setDefault old))))
+  (is (r/err? (rec/from-manifest-line (assoc minimal :artifact/kind :other/log) nil))))
 
 (deftest error-value-is-bounded
   (let [big  (apply str (repeat 1000000 "a"))
@@ -418,9 +496,9 @@
          (not (m/validate rec/FileMode (str "600" tail)))
          (not (m/validate rec/LaneId (str "lane-1" tail)))
          (not (m/validate rec/CardId (str lead "c1")))
-         ;; NonBlank is about visible content, not anchoring: text with some
-         ;; stays valid whatever surrounds it, blank text never is
-         (m/validate rec/NonBlank (str lead "a" tail))
+         ;; NonBlank wants visible content and no control character: a space
+         ;; around text is fine, a line break or NUL anywhere is refused
+         (= (= tail " ") (m/validate rec/NonBlank (str "a" tail)))
          (not (m/validate rec/NonBlank (str lead (if (= tail "\u0000") "" tail)))))))
 
 (defspec generated-records-conform 100

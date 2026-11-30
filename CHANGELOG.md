@@ -43,8 +43,11 @@ contribute a version conflict to a consumer's tree.
     artifact root is the registry's check.
   - `from-manifest-line` is total over sorted maps, string keys and non-map
     input, drops nil optional keys, maps `#inst` values to ISO-8601 UTC text,
-    renders an integer mode in octal and bounds the strings it echoes in an
-    error. Order records by the parsed instant, not the string.
+    refuses an integer mode (`600` and `0600` cannot be told apart), refuses a
+    misspelt sensitive flag instead of dropping it, and bounds the strings,
+    keywords and numbers it echoes in an error. `RunId` is tag-safe like
+    `LaneId`. Every refusal names its rule. Order records by the parsed
+    instant, not the string.
   Additive: a new namespace, no existing name changes.
 - `hive-spi.await.*`: the single-shot await probe contract, so a concrete
   await source ships as an addon and the host's poll engine waits on it
