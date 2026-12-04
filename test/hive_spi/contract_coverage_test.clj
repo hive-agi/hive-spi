@@ -17,7 +17,9 @@
    "src/hive_spi/native"
    "src/hive_spi/swarm"
    "src/hive_spi/agent"
+   "src/hive_spi/artifact"
    "src/hive_spi/addon"
+   "src/hive_spi/await"
    "src/hive_spi/cider"
    "src/hive_spi/crypto"
    "src/hive_spi/diag"
@@ -38,10 +40,12 @@
    "src/hive_spi/schema/help.cljc"
    "src/hive_spi/schema/registry.cljc"
    "src/hive_spi/schema/typed.cljc"
+   "src/hive_spi/schema/typed_contract.cljc"
    "src/hive_spi/time"
    "src/hive_spi/vector"
    "src/hive_spi/wire"
-   "src/hive_spi/workflow"])
+   "src/hive_spi/workflow"
+   "src/hive_spi/working_memory"])
 
 ;; Empty: kg.protocol, kg.conn-init and workflow.engine now carry malli and
 ;; their own m/=> contracts (cov-w1), so nothing under :paths is exempt.

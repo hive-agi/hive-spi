@@ -18,7 +18,10 @@
    guarded — re-evaluating this namespace will not orphan existing
    implementations."
   (:require [hive-spi.slot :as slot]
-            [malli.core :as m]))
+            [malli.core :as m]
+            #?@(:clj [[hive-spi.log.ports :as log]
+                      [hive-spi.resolve :as resolve]])
+            [hive-spi.schema.typed-contract :as tc]))
 
 ;; SPDX-License-Identifier: MIT
 
@@ -40,11 +43,13 @@
   (delay
     ;; `requiring-resolve` is a JVM-family primitive: ClojureScript loads its
     ;; namespaces at compile time and has no runtime require, so there is no
-    ;; host default to resolve there.
-    #?(:clj (try
-              (when-let [ctor (requiring-resolve 'hive-spi.crypto.hash-jvm/default-hasher)]
-                (ctor))
-              (catch Exception _ nil))
+    ;; host default to resolve there. An absent hasher yields nil quietly; a
+    ;; broken one is reported through the log port.
+    #?(:clj (let [{:keys [value failures]} (resolve/first-available
+                                            ['hive-spi.crypto.hash-jvm/default-hasher])]
+              (doseq [f failures]
+                (log/warn "hive-spi.crypto.hash:" (resolve/describe-failure f)))
+              value)
        :cljs nil)))
 
 (defonce ^:private hasher-slot
@@ -98,10 +103,15 @@
    #(satisfies? IHasher %)])
 
 (m/=> set-hasher! [:=> [:cat Hasher] Hasher])
+(tc/ann-op set-hasher!)
 (m/=> get-hasher [:=> [:cat] [:maybe Hasher]])
+(tc/ann-op get-hasher)
 (m/=> clear-hasher! [:=> [:cat] :nil])
+(tc/ann-op clear-hasher!)
 (m/=> hasher-set? [:=> [:cat] :boolean])
+(tc/ann-op hasher-set?)
 ;; The output is whatever the active hasher renders: the port DOCUMENTS
 ;; lowercase hex, but it passes an installed hasher's answer through
 ;; unchecked, so the contract states the string the port actually returns.
 (m/=> sha256 [:=> [:cat :string] :string])
+(tc/ann-op sha256)

@@ -32,12 +32,14 @@
    Entry comparisons follow the port contract: :type is compared by name
    (a store may return keyword or string), :tags as a set of strings."
   (:require [clojure.test :as t :refer [is testing]]
+            [hive-spi.log.ports :as log]
             [hive-spi.memory.entry :as entry]
             [hive-spi.memory.ids :as ids]
             [hive-spi.memory.ports :as ports]
             [hive-spi.memory.contract :as contract]
             [hive-spi.memory.decorate :as decorate]
-            [malli.core :as m])
+            [malli.core :as m]
+            [hive-spi.schema.typed-contract :as tc])
   (:import [java.time Duration Instant]))
 
 ;; SPDX-License-Identifier: MIT
@@ -53,6 +55,8 @@
   (str (.plus (Instant/now) (Duration/ofDays (long days)))))
 
 (defn- token [] (subs (str (random-uuid)) 0 8))
+
+(m/=> token [:=> [:cat] [:string {:min 8 :max 8}]])
 
 (defn make-entry
   "A valid memory entry with a fresh id and content-hash, OVERRIDES merged in."
@@ -73,9 +77,15 @@
     (ports/reset-store! s)
     s))
 
+(m/=> fresh [:=> [:cat [:map [:make-store ifn?]]] :some])
+
 (defn- ids-of [rows] (set (map :id rows)))
 
+(m/=> ids-of [:=> [:cat [:maybe [:sequential [:maybe :map]]]] [:set :any]])
+
 (defn- type= [a b] (= (entry/type-name a) (entry/type-name b)))
+
+(m/=> type= [:=> [:cat :any :any] :boolean])
 
 (defn- tags= [a b] (= (set (map str a)) (set (map str b))))
 
@@ -84,6 +94,8 @@
   [s entries]
   (doseq [e entries] (ports/add-entry! s e))
   (into {} (map (juxt :id identity)) entries))
+
+(m/=> seed! [:=> [:cat :some [:sequential [:map [:id :any]]]] [:map-of :any :map]])
 
 (defn- query-fixture
   "Five entries with distinct type, tags, project and :created, one expired."
@@ -105,6 +117,10 @@
         f (query-fixture)]
     (seed! s (vals f))
     [s (into {} (map (fn [[k e]] [k (:id e)])) f)]))
+
+;; [store {fixture-key entry-id}]
+(m/=> seeded-query-store [:=> [:cat [:map [:make-store ifn?]]]
+                          [:tuple :some [:map-of :keyword :any]]])
 
 (def seal-requirements
   "What a store must offer before the seal layer can wrap it, keyed by the
@@ -774,23 +790,24 @@
   (or (some #(when (= id (:id %)) %) cases)
       (throw (ex-info (str "Unknown conformance case: " id) {:id id :known case-ids}))))
 
+(defn skip-reason
+  "Why the case C must not run under OPTS, or nil when it runs: an explicit
+   (get-in opts [:skip id]) wins, then a :requires-opt key OPTS lacks.
+   Pure, so the runner's only effect is reporting the answer."
+  [{:keys [id requires-opt]} opts]
+  (or (get-in opts [:skip id])
+      (when (and requires-opt (not (contains? opts requires-opt)))
+        (str "opts lack " requires-opt))))
+
 (defn run-case
   "Run the case ID against (MAKE-STORE) with OPTS inside the current
    clojure.test context. Returns :ran, or a {:skipped id :reason ...} map
    when OPTS skips it or its :requires-opt key is absent."
   [make-store opts id]
-  (let [{:keys [requires-opt run doc]} (case-by-id id)
-        skip-reason (get-in opts [:skip id])]
-    (cond
-      skip-reason
-      (do (println "conformance: skipping" id "-" skip-reason)
-          {:skipped id :reason skip-reason})
-
-      (and requires-opt (not (contains? opts requires-opt)))
-      (do (println "conformance: skipping" id "- opts lack" requires-opt)
-          {:skipped id :reason (str "opts lack " requires-opt)})
-
-      :else
+  (let [{:keys [run doc] :as c} (case-by-id id)]
+    (if-let [reason (skip-reason c opts)]
+      (do (log/info "conformance: skipping" id "-" reason)
+          {:skipped id :reason reason})
       (do (testing (str (name id) ": " doc)
             (run {:make-store make-store :opts opts}))
           :ran))))
@@ -831,10 +848,17 @@
 (m/=> make-entry [:function
                   [:=> [:cat] [:map [:id :string] [:content-hash :string]]]
                   [:=> [:cat [:maybe :map]] [:map [:content-hash :string]]]])
+(tc/ann-op make-entry)
+(m/=> skip-reason [:=> [:cat [:map [:id CaseId] [:requires-opt {:optional true} :keyword]]
+                           [:maybe :map]]
+                   [:maybe :string]])
+(tc/ann-op skip-reason)
 (m/=> run-case [:=> [:cat MakeStore RunOpts CaseId]
                 [:or [:= :ran] [:map [:skipped CaseId] [:reason :string]]]])
+(tc/ann-op run-case)
 (m/=> run-conformance [:=> [:cat MakeStore RunOpts]
                        [:map [:ran [:vector CaseId]] [:skipped [:map-of CaseId :string]]]])
+(tc/ann-op run-conformance)
 
 (def SealRequirement
   "A key of `seal-requirements`."
@@ -850,9 +874,12 @@
 (m/=> seal-readiness [:function
                       [:=> [:cat ports/MemoryStore] SealReadiness]
                       [:=> [:cat ports/MemoryStore [:maybe :map]] SealReadiness]])
+(tc/ann-op seal-readiness)
 (m/=> seal-readiness-report [:=> [:cat [:maybe [:map-of :any ports/MemoryStore]]]
                              [:map-of :any SealReadiness]])
+(tc/ann-op seal-readiness-report)
 (m/=> assert-seal-ready [:=> [:cat ports/MemoryStore] SealReadiness])
+(tc/ann-op assert-seal-ready)
 
 (defmacro defconformance
   "Emit one clojure.test deftest per case, named PREFIX-<case-id>, each

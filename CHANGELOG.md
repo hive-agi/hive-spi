@@ -24,6 +24,107 @@ contribute a version conflict to a consumer's tree.
 
 ### Added
 
+- `hive-spi.artifact.record`: `ArtifactRecord`, one swarm work product as
+  data (path, kind, sha256, bytes, UTC instant, lane, optional run, card,
+  mode, retention), so a lane's files can be registered, queried and expired
+  through hive memory instead of living in ad hoc folders. Pure leaf: schemas,
+  a total `from-manifest-line` mapper for the lines the funeraria harness
+  already appends to `artifacts.manifest.edn` (unqualified keys map onto the
+  qualified record), `record->tags`, `sha12`, `valid?` and `explain`.
+  - `ArtifactKind` is closed (`:screenshot :transcript :log :table :patch
+    :data :report-binary :other`). A line with an unknown kind is refused;
+    a registry must quarantine the file it names and never reap it.
+  - `LaneId` and `CardId` are tag-safe (`[A-Za-z0-9][A-Za-z0-9._-]{0,127}`);
+    a bad id is an error value, never slugged, so `record->tags` cannot
+    inject a comma, colon or newline into a stored tag.
+  - Every string schema matches the WHOLE string, so a trailing newline is
+    refused on the JVM and in JS alike. `AbsolutePath` is lexically
+    normalised (no `.`, `..`, `//`, NUL, CR or LF); containment under the
+    artifact root is the registry's check.
+  - `from-manifest-line` is total over sorted maps, string keys and non-map
+    input, drops nil optional keys, maps `#inst` values to ISO-8601 UTC text,
+    refuses an integer mode (`600` and `0600` cannot be told apart), refuses a
+    misspelt sensitive flag instead of dropping it, and bounds the strings,
+    keywords and numbers it echoes in an error. `RunId` is tag-safe like
+    `LaneId`. Every refusal names its rule. Order records by the parsed
+    instant, not the string.
+  Additive: a new namespace, no existing name changes.
+- `hive-spi.await.*`: the single-shot await probe contract, so a concrete
+  await source ships as an addon and the host's poll engine waits on it
+  without naming its backend.
+  - `ports`: `IProbeSource` (`descriptor`, `parse-spec`, `probe!`,
+    `judge`), `ISecretScheme` (`scheme`, `valid-id?`, `resolve!`, bounded by
+    the scheme itself) and `IPollScheduler` (`schedule-repeating!`,
+    `shutdown!`), plus the `SourceDescriptor`, `Shape`, `Timing`,
+    `ProbeCtx`, `Observation`, `Verdict` and `ErrorKeyword` schemas. The
+    clock is `hive-spi.time.ports/IClock`.
+  - `registry`: sources keyed by descriptor `:type`, schemes by name.
+    `port->protocol` is checked on register, and a malformed descriptor or
+    scheme name throws `:await/invalid-provider`.
+  - `spec`: the pure shared rules: `kw-keys`, `closed-spec` /
+    `unknown-keys` (closed at EVERY depth, so a key nested under a known
+    one is refused), `refusal`, `allowed!` (default deny), the comparators,
+    `compare-values`, the timing checks and `closed-schema?`.
+  - `catalog`: source type and secret scheme to addon, as data;
+    `missing-source` / `missing-scheme` name the addon to install.
+  - `bounded-regex`: time-bounded matching for caller-supplied regexes,
+    moved from the host.
+  - `conformance`: `defconformance` / `run-conformance` over
+    `IProbeSource`, including the nested-unknown-key and no-secret cases.
+  - `stub`: a stub source, secret scheme and manual scheduler, run through
+    the suite in this repo's tests.
+  The await namespaces ship as source and stay out of
+  `:aot/source-namespaces`.
+- Guard rule scope. `GuardRule` takes two optional keys,
+  `:rule/projects #{string}` and `:rule/agent-kinds #{keyword}`, and
+  `GuardEvent` takes the matching optional `:project/ids` (the touched HCR
+  project plus its ancestors) and `:agent/kind` (`:coordinator`, `:ling`,
+  `:human-session`, ...). `hive-spi.guard.rule/candidate?` now also checks
+  `applies-to-projects?` and `applies-to-agent-kind?`. A scope that is absent
+  or empty means everywhere, so existing rules are unchanged. A scoped rule
+  never fires on an event whose host left those keys unresolved.
+- `hive-spi.schema.typed-contract/ann-op`: `(tc/ann-op f)` after `(m/=> f ..)`
+  derives the Typed Clojure `t/ann` from the registered contract, so the malli
+  and typed rungs share one source. It expands to nil unless the run sets
+  `-Dhive.spi.typed=true` with typed.clojure loaded (the `:typed` alias sets
+  the property), refuses a var with no contract, and defines no var.
+  `hive-spi.schema.typed/contract-schema` and `contract-ann-form` expose the
+  lookup and the projection.
+- Every public defn with an m/=> contract under `src` now carries
+  `(tc/ann-op f)`: 439 forms in 80 namespaces, inserted by
+  `dev/gen_typed_ann.clj` (babashka, idempotent).
+- `schema->type` projects `[:? T]` params to one arity per choice and a
+  trailing `[:* T]` / `[:+ T]` to a rest arg, so optional and variadic
+  contracts give `t/IFn` arities instead of a positional `Seqable`.
+
+- `hive-spi.memory.entry/try-parse` and `instant-parsers`: timestamp parsing
+  as an ordered parser vector answering a hive-dsl Result
+  (`:timestamp/blank`, `:timestamp/unparseable` with the parsers tried).
+  `parse-instant` keeps its nil-on-miss contract on top of it. Only a
+  `DateTimeParseException` moves to the next parser; any other throwable is
+  a defect and propagates.
+
+- `hive-spi.provider/via-capable` takes the call as one opts map,
+  `(via-capable reg subject {:subject-key .. :capability .. :f ..})`. The
+  positional five-argument arity is kept and delegates.
+
+- `hive-spi.memory.conformance/skip-reason`: the pure skip decision the
+  runner reports. Skips are now logged through `hive-spi.log.ports` instead
+  of printed to stdout.
+- `hive-spi.working-memory`: the shared working-memory contract for a swarm
+  subgroup coordinating on one kanban card or epic. `IWorkingMemoryStore`
+  (`get-entry`, `put-cas!`, `watch!`, `delta-since`) with a per-key REVISION a
+  compare-and-set is judged against and a delta that RE-DELIVERS an edited key
+  (which a timestamp or append-only cursor would miss); `IConsolidation`
+  (`consolidate!`, the terminal-entry fold into long-term memory) and
+  `IActivation` (`activate`, the bundle a spawned ling starts from).
+  `hive-spi.working-memory.ports` carries the `WorkingEntry` and delta schemas;
+  `.entry` the pure entry helpers; `.lifecycle` the status transitions as a
+  CLOSED data table; `.registry` the single-slot injection point; and
+  `.conformance` the executable store contract. Contracts only — no engine,
+  no backend, no IO; the reference in-memory store is test-only. Minor: new
+  protocols, so nothing existing changes.
+
 - `hive-spi.embeddings.space`: the EmbeddingSpace value layer, moved here
   from hive-mcp.embeddings.space so a vector-store backend can stamp, admit
   and audit collections with no host on the classpath (`->space`,

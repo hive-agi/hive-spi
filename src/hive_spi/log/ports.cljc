@@ -19,7 +19,9 @@
    guarded — re-evaluating this namespace will not orphan existing
    implementations."
   (:require [hive-spi.slot :as slot]
-            [malli.core :as m]))
+            [malli.core :as m]
+            #?(:clj [hive-spi.resolve :as resolve])
+            [hive-spi.schema.typed-contract :as tc]))
 
 ;; SPDX-License-Identifier: MIT
 
@@ -46,13 +48,17 @@
       'hive-spi.log.console/default-logger]))
 
 (defonce ^:private host-default
+  ;; An absent adapter is skipped quietly; a broken one (present but failing
+  ;; to load or construct) is reported through whichever logger the ladder
+  ;; did resolve, so a defect never masquerades as 'timbre not installed'.
   (delay
-    #?(:clj (some (fn [ctor-sym]
-                    (try
-                      (when-let [ctor (requiring-resolve ctor-sym)]
-                        (ctor))
-                      (catch Exception _ nil)))
-                  host-default-candidates)
+    #?(:clj (let [{:keys [value failures]} (resolve/first-available
+                                            host-default-candidates)]
+              (when value
+                (doseq [f failures]
+                  (log-event value :warn (str "hive-spi.log.ports: "
+                                              (resolve/describe-failure f)))))
+              value)
        :cljs nil)))
 
 (defonce ^:private logger-slot
@@ -110,12 +116,21 @@
    #(satisfies? ILogger %)])
 
 (m/=> set-logger! [:=> [:cat Logger] Logger])
+(tc/ann-op set-logger!)
 (m/=> get-logger [:=> [:cat] [:maybe Logger]])
+(tc/ann-op get-logger)
 (m/=> clear-logger! [:=> [:cat] :nil])
+(tc/ann-op clear-logger!)
 (m/=> logger-set? [:=> [:cat] :boolean])
+(tc/ann-op logger-set?)
 ;; ARGS are timbre-style variadic message parts: anything `print-str` renders.
 (m/=> log! [:=> [:cat :keyword [:* :any]] :nil])
+(tc/ann-op log!)
 (m/=> debug [:=> [:cat [:* :any]] :nil])
+(tc/ann-op debug)
 (m/=> info [:=> [:cat [:* :any]] :nil])
+(tc/ann-op info)
 (m/=> warn [:=> [:cat [:* :any]] :nil])
+(tc/ann-op warn)
 (m/=> error [:=> [:cat [:* :any]] :nil])
+(tc/ann-op error)

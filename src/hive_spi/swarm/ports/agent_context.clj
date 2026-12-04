@@ -25,7 +25,9 @@
    guarded — re-evaluating this namespace will not orphan existing
    implementations. Consumers must NOT re-defprotocol these names."
   (:require [hive-spi.slot :as slot]
-            [malli.core :as m]))
+            [malli.core :as m]
+            [hive-spi.log.ports :as log]
+            [hive-spi.schema.typed-contract :as tc]))
 
 ;; SPDX-License-Identifier: MIT
 
@@ -120,14 +122,19 @@
   "Caller id of the tool call in flight, read through the active agent
    context. Answers nil when no context is in flight, when the active context
    has no ICallerIdContext (the Noop of an older release, or a host with no
-   caller identity), or when the host's lookup throws: a caller that scopes on
-   identity must degrade to 'no caller', never fail."
+   caller identity), or when the host's lookup throws an Exception: a caller
+   that scopes on identity must degrade to 'no caller', never fail. A
+   throwing lookup is a host defect, so it is reported through the log port
+   rather than swallowed; an Error (OOM, linkage) is not caught at all."
   []
   (let [ctx (get-agent-context)]
     (when (satisfies? ICallerIdContext ctx)
       (try
         (-current-caller-id ctx)
-        (catch Throwable _ nil)))))
+        (catch Exception e
+          (log/warn "hive-spi.swarm.ports.agent-context: caller-id lookup failed,"
+                    "degrading to no caller:" (.getName (class e)) (ex-message e))
+          nil)))))
 
 (def AgentContext
   "Any IAgentCallContext implementation (the Noop included)."
@@ -137,8 +144,13 @@
    #(satisfies? IAgentCallContext %)])
 
 (m/=> set-agent-context! [:=> [:cat AgentContext] AgentContext])
+(tc/ann-op set-agent-context!)
 (m/=> get-agent-context [:=> [:cat] AgentContext])
+(tc/ann-op get-agent-context)
 (m/=> clear-agent-context! [:=> [:cat] :nil])
+(tc/ann-op clear-agent-context!)
 (m/=> agent-context-set? [:=> [:cat] :boolean])
+(tc/ann-op agent-context-set?)
 ;; The host owns the id's shape; the reader only promises it never throws.
 (m/=> current-caller-id [:=> [:cat] :any])
+(tc/ann-op current-caller-id)

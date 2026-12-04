@@ -16,7 +16,8 @@
 
    Pure leaf: schema, vocabulary, FAIL-LOUD gates and a smart constructor.
    Matching an event against rules is the engine's job, not this namespace's."
-  (:require [malli.core :as m]))
+  (:require [malli.core :as m]
+            [hive-spi.schema.typed-contract :as tc]))
 
 ;; MIT License - Copyright (c) 2026 Pedro Gomes Branquinho (BuddhiLW)
 
@@ -47,6 +48,8 @@
    [:session/id {:optional true} [:maybe :string]]
    [:agent/id   {:optional true} [:maybe :string]]
    [:role/id    {:optional true} [:maybe :keyword]]
+   [:agent/kind {:optional true} [:maybe :keyword]]
+   [:project/ids {:optional true} [:maybe [:set :string]]]
    [:cwd        {:optional true} [:maybe :string]]])
 
 (defn- phase-map
@@ -55,6 +58,8 @@
   [phase & entries]
   (into [:map {:closed false} [:guard/phase [:= phase]]]
         (concat common-entries entries)))
+
+(m/=> phase-map [:=> [:cat :keyword [:* :any]] [:cat [:= :map] [:* :any]]])
 
 (def GuardEvent
   "Malli schema for a normalized harness event.
@@ -70,6 +75,15 @@
       :session/id    string  (optional)
       :agent/id      string  (optional)
       :role/id       keyword (optional) — the RoleCard in force, if any
+      :agent/kind    keyword (optional) — what KIND of session acts:
+                                          :coordinator, :ling, :human-session,
+                                          … (open). Resolved by the host from
+                                          its session/agent registry, never
+                                          from text.
+      :project/ids   #{string} (optional) — the HCR project the event touches
+                                          (file path, else cwd) PLUS every
+                                          ancestor project. Resolved by the
+                                          host; read by `:rule/projects`.
       :cwd           string  (optional)}"
   (m/schema
    [:multi {:dispatch :guard/phase}
@@ -128,7 +142,12 @@
 ;;; ===========================================================================
 
 (m/=> phase? [:=> [:cat :any] :boolean])
+(tc/ann-op phase?)
 (m/=> tool-phase? [:=> [:cat :any] :boolean])
+(tc/ann-op tool-phase?)
 (m/=> valid? [:=> [:cat :any] :boolean])
+(tc/ann-op valid?)
 (m/=> explain [:=> [:cat :any] [:maybe :map]])
+(tc/ann-op explain)
 (m/=> guard-event [:=> [:cat :any] GuardEvent])
+(tc/ann-op guard-event)
