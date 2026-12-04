@@ -17,6 +17,7 @@
    "src/hive_spi/native"
    "src/hive_spi/swarm"
    "src/hive_spi/agent"
+   "src/hive_spi/artifact"
    "src/hive_spi/addon"
    "src/hive_spi/await"
    "src/hive_spi/cider"
