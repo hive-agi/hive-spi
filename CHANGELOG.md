@@ -24,6 +24,39 @@ contribute a version conflict to a consumer's tree.
 
 ### Added
 
+- A cold ClojureScript compile gate, `scripts/cljs-check.sh`: it compiles
+  `dev/hive_spi/cljs_gate.cljc` cold (fresh AOT cache and output directory,
+  both under `target/`), a namespace that requires every `.cljc` under `src/`,
+  and `scripts/cljs-warnings.sh` classifies each compiler warning. A warning in
+  this repository fails the gate; a dependency warning fails it unless
+  `scripts/cljs-known-dependency-warnings.txt` names it with its own card, and
+  an entry that matches nothing fails as stale. `test/hive_spi/cljs_gate_test.clj`
+  fails if the gate's require list and `src/` drift apart. The compiler exits 0
+  on "Use of undeclared Var", which is a run-time failure in ClojureScript,
+  hence classifying the output instead of trusting the exit status.
+- `hive-spi.await.defprotocol-once`: the `defprotocol-once` macro, moved out of
+  `hive-spi.await.ports` so a ClojureScript caller can reach it through a macro
+  namespace. Additive; the namespace is new.
+
+### Fixed
+
+- `hive-spi.schema.typed` no longer warns under ClojureScript. Its `m/=>`
+  contract vectors named `typed.clojure/ann`, `typed.clojure/defalias` and
+  `typed.clojure/U` as literals; `m/=>` expands in code position and
+  re-resolves every symbol of the schema through the analyzer, which reports
+  "No such namespace: typed.clojure" (typed ships no ClojureScript source).
+  The symbols are now private constants, analysed as symbols rather than
+  qualified ones, and the registered schemas still hold the same
+  fully-qualified symbol on both platforms. The emitted `tc/ann` forms are
+  unchanged.
+- `hive-spi.await.ports` no longer warns "Use of undeclared Var" on every
+  protocol var and method. Its own `defprotocol-once` call was analysed as an
+  ordinary fn call, because a `.cljc` cannot reach its own macro by
+  self-requiring (circular dependency) or with a `:require-macros` clause
+  (absent from Clojure 1.12's `clojure.core.specs.alpha/ns-form`). The macro
+  now lives in `hive-spi.await.defprotocol-once`, and the guards are plain
+  `when`s instead of `#?(:cljr true ...)` wrappers that never checked.
+
 - `hive-spi.artifact.record`: `ArtifactRecord`, one swarm work product as
   data (path, kind, sha256, bytes, UTC instant, lane, optional run, card,
   mode, retention), so a lane's files can be registered, queried and expired
