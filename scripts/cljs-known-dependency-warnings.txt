@@ -1,0 +1,28 @@
+# Dependency warnings the ClojureScript gate accepts, each with the card that
+# tracks its fix. One entry per line:
+#   <path suffix>|<message prefix>|<dependency>|<card id>
+# An entry matches a warning whose path ENDS with the suffix and whose message
+# STARTS with the prefix. An entry that matches no warning of a cold run fails
+# the gate: delete it when the dependency is fixed and bumped.
+#
+# hive-spi.schema.typed and hive-spi.await.ports are FIXED (2026-12-05, no
+# entries): the first named typed.clojure symbols in m/=> vectors, which the
+# ClojureScript analyzer resolves; the second called a same-file private macro
+# with no ClojureScript macro namespace, now hive-spi.await.defprotocol-once.
+#
+# The cardinality rule: an entry's suffix+prefix must match an ENTIRE distinct
+# warning MESSAGE — every warning of a run carrying that exact message text.
+# Adding a new entry whose message the run reports differently fails the count,
+# which is what stops a typo from absorbing an unrelated warning.
+#
+# goog.math.Long: ClojureScript compiler's own cljs.core Long helpers reach a
+# Closure goog.math.Long the standard closure-library build here does not
+# carry. Analyzer-only; the emitted JS resolves it under :none optimizations.
+longs.cljs|Use of undeclared Var goog.math.Long/|org.clojure/clojurescript|20261204165018-0da4d9de
+# A namespace whose segment is a JavaScript reserved word: `await` and `native`.
+# Closure munges it (`hive_spi.await$.ports`) and emits an advisory notice. The
+# namespaces are public API, so the rename is not worth it.
+src/hive_spi/await/*|Namespace hive-spi.await.|hive-spi|20261204165018-11db23f7
+src/hive_spi/native/*|Namespace hive-spi.native.|hive-spi|20261204165018-11db23f7
+hive_dsl/result.cljc|No such namespace: clojure.lang|hive-dsl|20261204165018-0da4d9de
+hive_dsl/result.cljc|Use of undeclared Var clojure.lang/IObj|hive-dsl|20261204165018-0da4d9de

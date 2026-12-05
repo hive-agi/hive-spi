@@ -1,30 +1,57 @@
 (ns hive-spi.await.ports
-  "The await probe contract: what an addon implements so a host's poll
-   engine can wait on something the host itself knows nothing about.
-
-   The contract is SINGLE-SHOT. A source parses a subscription, probes once
-   and judges one observation. Cadence, deadline, dedup, redelivery, error
-   counting, the scheduler and the poller cap are the HOST's engine, never
-   the source's. So a source has no thread, no timer and no loop.
-
-     IProbeSource    descriptor, parse-spec, probe!, judge
-     ISecretScheme   a <scheme>:<id> secret-ref resolver, bounded by itself
-     IPollScheduler  the repeating-schedule port the host's engine runs on
-
-   The clock is hive-spi.time.ports/IClock; no second clock port is declared
-   here.
-
-   The rules every source applies in the same shape (closed specs, refusals,
-   comparators, allowlists) are pure fns in hive-spi.await.spec, and
-   hive-spi.await.conformance is the executable form of this contract.
-
-   Reload-safety: each defprotocol is guarded AND its expansion is deferred
-   to runtime (quoted, eval'd only on the first load), so re-evaluating this
-   namespace mints neither a fresh protocol var nor a fresh interface class.
-   Both an existing record and one an addon reifies after a reload keep
-   satisfying the protocol."
-  (:require [malli.core :as m]
+  ;; defprotocol-once is defined below in THIS file, so the macro must be
+  ;; reached through the macro namespace for ClojureScript to expand it at all.
+  ;; FIRST clause and UNCONDITIONAL: a `#?(:cljs ...)` here compiles fine but
+  ;; silences nothing, because the analyzer then reads `(dp T ..)` as an
+  ;; ordinary fn call on an alias, declares no var, and warns on every protocol
+  ;; var and method the expansion would have minted.
+  ;; defprotocol-once, defined below in THIS file, is reached by requiring this
+  ;; same namespace with `:include-macros true`. Under ClojureScript a macro
+  ;; must be reached through the macro namespace, and that option is what makes
+  ;; the compiler see the macro's expansion; without it the analyzer reads
+  ;; `(defprotocol-once T ..)` as an ordinary fn call on an alias, declares no
+  ;; var, and warns on every protocol var and method the expansion would mint.
+  ;;
+  ;; `:include-macros` inside a plain `:require`, NOT a `:require-macros`
+  ;; clause: Clojure 1.12's `clojure.core.specs.alpha/ns-form` has no
+  ;; `:require-macros` clause, so a .cljc naming one fails on the JVM with
+  ;; "Call to clojure.core/ns did not conform to spec". `:include-macros` is
+  ;; legal in both dialects and is a no-op for the JVM here, because this
+  ;; namespace's macro namespace is the file itself.
+  (:require [hive-spi.await.defprotocol-once :refer [defprotocol-once]
+             :include-macros true]
+            [malli.core :as m]
             [hive-spi.schema.typed-contract :as tc]))
+
+;; The await probe contract: what an addon implements so a host's poll engine
+;; can wait on something the host itself knows nothing about.
+;;
+;; The contract is SINGLE-SHOT. A source parses a subscription, probes once and
+;; judges one observation. Cadence, deadline, dedup, redelivery, error
+;; counting, the scheduler and the poller cap are the HOST's engine, never the
+;; source's. So a source has no thread, no timer and no loop.
+;;
+;;   IProbeSource    descriptor, parse-spec, probe!, judge
+;;   ISecretScheme   a <scheme>:<id> secret-ref resolver, bounded by itself
+;;   IPollScheduler  the repeating-schedule port the host's engine runs on
+;;
+;; The clock is hive-spi.time.ports/IClock; no second clock port is declared
+;; here.
+;;
+;; The rules every source applies in the same shape (closed specs, refusals,
+;; comparators, allowlists) are pure fns in hive-spi.await.spec, and
+;; hive-spi.await.conformance is the executable form of this contract.
+;;
+;; Reload-safety: each defprotocol is guarded AND its expansion is deferred to
+;; runtime (quoted, eval'd only on the first load), so re-evaluating this
+;; namespace mints neither a fresh protocol var nor a fresh interface class.
+;; Both an existing record and one an addon reifies after a reload keep
+;; satisfying the protocol.
+;;
+;; NOTE: the docstring is a comment, not the ns docstring. A docstring followed
+;; by a `:require-macros` clause is rejected by `clojure.core/ns`'s own spec
+;; ("Call to clojure.core/ns did not conform to spec"); the same ns form
+;; without one loads.
 
 ;; SPDX-License-Identifier: MIT
 ;; Copyright (C) 2026 Pedro Gomes Branquinho (BuddhiLW) <pedrogbranquinho@gmail.com>
@@ -33,21 +60,8 @@
 ;; Protocols
 ;; =============================================================================
 
-(defmacro ^:private defprotocol-once
-  "defprotocol whose HOSTED expansion is deferred to runtime via eval.
-
-   `defprotocol` expands to `gen-interface`, a compile-time side effect: a
-   namespace reload re-runs the expansion and mints a FRESH interface class
-   even though the runtime guard skips the body, so a source an addon reifies
-   after the reload is compiled against that fresh class and fails
-   `satisfies?` against the protocol var (which the guard kept on the original
-   interface). Deferring the expansion keeps both the var and its interface
-   class stable across reloads. ClojureScript has no such class identity and
-   gets a plain defprotocol."
-  [name & opts+sigs]
-  (if (:ns &env)
-    `(defprotocol ~name ~@opts+sigs)
-    `(eval '~(list* 'defprotocol name opts+sigs))))
+;; defprotocol-once (the macro these guards call) lives in
+;; hive-spi.await.defprotocol-once, required above.
 
 (defonce ^:private -iprobesource-defined? (atom false))
 
@@ -60,7 +74,7 @@
 ;; original interface. Deferring the expansion to runtime via `eval` keeps
 ;; both the var and its interface class stable across reloads, so a source
 ;; defined AFTER a reload still satisfies the protocol.
-(when #?(:cljr true :default (compare-and-set! -iprobesource-defined? false true))
+(when (compare-and-set! -iprobesource-defined? false true)
   (defprotocol-once IProbeSource
     "One kind of thing an awaiter can wait on, probed once per call.
 
@@ -96,7 +110,7 @@
 
 (defonce ^:private -isecretscheme-defined? (atom false))
 
-(when #?(:cljr true :default (compare-and-set! -isecretscheme-defined? false true))
+(when (compare-and-set! -isecretscheme-defined? false true)
   (defprotocol-once ISecretScheme
     "The resolver of one secret-ref scheme. A ref is the string <scheme>:<id>.
      It NAMES a secret and is never the secret itself."
@@ -117,7 +131,7 @@
 
 (defonce ^:private -ipollscheduler-defined? (atom false))
 
-(when #?(:cljr true :default (compare-and-set! -ipollscheduler-defined? false true))
+(when (compare-and-set! -ipollscheduler-defined? false true)
   (defprotocol-once IPollScheduler
     "The repeating schedule a host's poll engine runs probes on."
 

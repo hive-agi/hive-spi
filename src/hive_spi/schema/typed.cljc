@@ -255,22 +255,35 @@
   "`[ArgT :-> ResultT]`."
   [:tuple TypeSyntax [:= :->] TypeSyntax])
 
+;; The contract vectors below pin emitted forms with `[:= SYM]`, so SYM is
+;; named. Held as constants rather than as literals: `m/=>` expands in code
+;; position and re-resolves every symbol in the schema through
+;; cljs.analyzer.api/resolve, so a literal 'typed.clojure/ann is resolved by
+;; the ClojureScript analyzer and warns (typed.clojure has no ClojureScript
+;; source on the classpath). A constant is analysed as a symbol, not a
+;; qualified one, and the schema still holds the very same fully-qualified
+;; symbol on both platforms. A reader conditional does NOT help: it names the
+;; same namespace on either branch.
+(def ^:private U-sym 'typed.clojure/U)
+(def ^:private ann-sym 'typed.clojure/ann)
+(def ^:private defalias-sym 'typed.clojure/defalias)
+
 (m/=> schema->type [:=> [:cat reg/SchemaRef] TypeSyntax])
-(m/=> schema->parser-type [:=> [:cat reg/SchemaRef] [:cat [:= 'typed.clojure/U] :any :any]])
+(m/=> schema->parser-type [:=> [:cat reg/SchemaRef] [:cat [:= U-sym] :any :any]])
 (m/=> op-fn-type [:function
                   [:=> [:cat reg/SchemaRef] FnType]
                   [:=> [:cat reg/SchemaRef reg/SchemaRef] FnType]])
 (m/=> ann-form [:function
-                [:=> [:cat :symbol reg/SchemaRef] [:cat [:= 'typed.clojure/ann] :symbol FnType]]
-                [:=> [:cat :symbol reg/SchemaRef reg/SchemaRef] [:cat [:= 'typed.clojure/ann] :symbol FnType]]])
-(m/=> defalias-form [:=> [:cat :symbol reg/SchemaRef] [:cat [:= 'typed.clojure/defalias] :symbol TypeSyntax]])
+                [:=> [:cat :symbol reg/SchemaRef] [:cat [:= ann-sym] :symbol FnType]]
+                [:=> [:cat :symbol reg/SchemaRef reg/SchemaRef] [:cat [:= ann-sym] :symbol FnType]]])
+(m/=> defalias-form [:=> [:cat :symbol reg/SchemaRef] [:cat [:= defalias-sym] :symbol TypeSyntax]])
 ;; The schemas are copied into the form unresolved: any value is accepted.
 (m/=> =>-form [:function
                [:=> [:cat :symbol :any] [:cat [:= 'malli.core/=>] :symbol [:tuple [:= :=>] :any :any]]]
                [:=> [:cat :symbol :any :any] [:cat [:= 'malli.core/=>] :symbol [:tuple [:= :=>] :any :any]]]])
 (m/=> registered-types [:=> [:cat] [:map-of :keyword TypeSyntax]])
 (m/=> contract-schema [:=> [:cat :any] [:maybe [:fn {:error/message "a malli schema"} m/schema?]]])
-(m/=> contract-ann-form [:=> [:cat :any] [:maybe [:cat [:= 'typed.clojure/ann] :qualified-symbol TypeSyntax]]])
+(m/=> contract-ann-form [:=> [:cat :any] [:maybe [:cat [:= ann-sym] :qualified-symbol TypeSyntax]]])
 
 ;; The walk's private stages.
 

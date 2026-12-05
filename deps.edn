@@ -30,6 +30,17 @@
          :main-opts ["-m" "cognitect.test-runner"]
          :exec-fn cognitect.test-runner.api/test}
 
+  ;; The ClojureScript compile gate (scripts/cljs-check.sh): compiles
+  ;; dev/hive_spi/cljs_gate.cljc, which requires every .cljc under src/, so a
+  ;; cold compile analyses all of them. The compiler exits 0 on a warning, so
+  ;; the caller classifies the output instead of trusting the exit status.
+  :cljs-check
+  {:extra-paths ["dev"]
+   :extra-deps {org.clojure/clojurescript {:mvn/version "1.12.145"}}
+   :main-opts ["-m" "cljs.main"
+               "-co" "{:target :nodejs, :output-to \"target/cljs-gate/cljs-gate.js\", :optimizations :none}"
+               "-c" "hive-spi.cljs-gate"]}
+
   ;; -Dhive.spi.typed=true turns tc/ann-op from a no-op into the t/ann it
   ;; derives from each m/=> contract (hive-spi.schema.typed-contract).
   :typed {:extra-paths ["dev-typed"]
