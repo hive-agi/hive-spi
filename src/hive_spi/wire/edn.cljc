@@ -7,6 +7,7 @@
 
    `edn-param` validates both forms but publishes only the string form."
   (:require [clojure.edn :as edn]
+            [clojure.string :as str]
             [hive-dsl.result :as r]
             [malli.core :as m]
             [hive-spi.schema.typed-contract :as tc]))
@@ -64,6 +65,24 @@
            {:got  (type x)
             :hint "EDN params travel as a string of EDN source text."})))
 
+(defn read-edn-string
+  "The EDN value S holds, or nil. Total: never throws, never evals.
+
+   For EDN read from a file, a config or another process, where nil is the
+   answer to 'nothing usable there' (the read-edn copies across the fleet).
+   A non-string, a blank string and unreadable text all answer nil. An
+   unknown tagged literal is KEPT as a `tagged-literal` value rather than
+   refused (OPTS :default replaces that fn; :readers adds tag readers), so
+   text written by a newer peer still reads. Use `read-edn-param` instead
+   when the caller must tell 'empty' from 'unreadable'."
+  ([s] (read-edn-string s nil))
+  ([s {:keys [readers default] :or {readers {} default tagged-literal}}]
+   (when (and (string? s) (not (str/blank? s)))
+     (try
+       (edn/read-string {:readers readers :default default :eof nil} s)
+       (catch #?(:clj Exception :cljs :default :cljr Exception :lpy python/Exception :default :default) _
+         nil)))))
+
 ;; =============================================================================
 ;; Contracts
 ;; =============================================================================
@@ -93,3 +112,12 @@
 (tc/ann-op edn-param)
 (m/=> read-edn-param [:=> [:cat :any] ParamResult])
 (tc/ann-op read-edn-param)
+(def ReadOpts
+  "Options `read-edn-string` reads."
+  [:maybe [:map
+           [:readers {:optional true} [:map-of :symbol ifn?]]
+           [:default {:optional true} ifn?]]])
+(m/=> read-edn-string [:function
+                       [:=> [:cat :any] :any]
+                       [:=> [:cat :any ReadOpts] :any]])
+(tc/ann-op read-edn-string)
