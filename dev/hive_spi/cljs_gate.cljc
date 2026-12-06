@@ -25,6 +25,7 @@
    [hive-spi.editor.ports]
    [hive-spi.editor.services]
    [hive-spi.embeddings.ports]
+   [hive-spi.fs.home]
    [hive-spi.guard.decision]
    [hive-spi.guard.event]
    [hive-spi.guard.ports]

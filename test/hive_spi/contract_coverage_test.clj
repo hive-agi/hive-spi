@@ -25,6 +25,7 @@
    "src/hive_spi/diag"
    "src/hive_spi/editor"
    "src/hive_spi/embeddings"
+   "src/hive_spi/fs"
    "src/hive_spi/guard"
    "src/hive_spi/ingest"
    "src/hive_spi/kg"
