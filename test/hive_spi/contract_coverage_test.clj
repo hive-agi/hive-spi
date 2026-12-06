@@ -9,6 +9,8 @@
 (def paths
   ["src/hive_spi/provider.cljc"
    "src/hive_spi/slot.cljc"
+   "src/hive_spi/text.cljc"
+   "src/hive_spi/resolve.cljc"
    "src/hive_spi/notify.cljc"
    "src/hive_spi/vessel.cljc"
    "src/hive_spi/kanban.cljc"
