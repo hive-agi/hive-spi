@@ -69,3 +69,53 @@
    :rel (fn [[res] out]
           (= out (contains? #{:resolve/absent :resolve/unsupported}
                             (:error res))))})
+
+;; =============================================================================
+;; resolve-or-nil: the var or nil, loading on demand
+;; =============================================================================
+
+(deftest resolve-or-nil-answers-the-var
+  (is (= #'working-ctor (resolve/resolve-or-nil `working-ctor)))
+  (is (= #'clojure.string/blank? (resolve/resolve-or-nil 'clojure.string/blank?))))
+
+(deftest resolve-or-nil-answers-nil-for-every-failure
+  (testing "absent namespace"
+    (is (nil? (resolve/resolve-or-nil 'hive-spi.no-such-adapter/ctor))))
+  (testing "missing var in a loaded namespace"
+    (is (nil? (resolve/resolve-or-nil 'hive-spi.resolve/no-such-var))))
+  (testing "an Error, which soft-resolve does not catch, is nil too"
+    (with-redefs [requiring-resolve (fn [_] (throw (NoClassDefFoundError. "dep")))]
+      (is (nil? (resolve/resolve-or-nil 'any.ns/v)))))
+  (testing "an Exception from the load is nil"
+    (with-redefs [requiring-resolve (fn [_] (throw (ClassCastException. "x")))]
+      (is (nil? (resolve/resolve-or-nil 'any.ns/v))))))
+
+(deftest resolve-or-nil-loads-on-demand
+  (remove-ns 'hive-spi.resolve-fixture)
+  (dosync (alter @#'clojure.core/*loaded-libs* disj 'hive-spi.resolve-fixture))
+  (is (nil? (find-ns 'hive-spi.resolve-fixture)))
+  (is (var? (resolve/resolve-or-nil 'hive-spi.resolve-fixture/answer)))
+  (is (some? (find-ns 'hive-spi.resolve-fixture))))
+
+;; =============================================================================
+;; loaded-var: find-ns first, never loads
+;; =============================================================================
+
+(deftest loaded-var-answers-a-var-of-a-loaded-namespace
+  (is (= #'working-ctor (resolve/loaded-var `working-ctor)))
+  (is (= #'clojure.core/map (resolve/loaded-var 'clojure.core/map))))
+
+(deftest loaded-var-never-loads
+  (remove-ns 'hive-spi.resolve-fixture)
+  (dosync (alter @#'clojure.core/*loaded-libs* disj 'hive-spi.resolve-fixture))
+  (is (nil? (resolve/loaded-var 'hive-spi.resolve-fixture/answer)))
+  (is (nil? (find-ns 'hive-spi.resolve-fixture))
+      "the namespace is still not loaded after the call"))
+
+(deftest loaded-var-is-total
+  (testing "a missing var, an unqualified symbol, a class name, a non-symbol"
+    (is (nil? (resolve/loaded-var 'clojure.core/no-such-var)))
+    (is (nil? (resolve/loaded-var 'map)))
+    (is (nil? (resolve/loaded-var 'java.lang/String)))
+    (is (nil? (resolve/loaded-var nil)))
+    (is (nil? (resolve/loaded-var "clojure.core/map")))))
