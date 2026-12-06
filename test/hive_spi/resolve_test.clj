@@ -69,3 +69,26 @@
    :rel (fn [[res] out]
           (= out (contains? #{:resolve/absent :resolve/unsupported}
                             (:error res))))})
+
+;; =============================================================================
+;; loaded-var: find-ns first, never loads
+;; =============================================================================
+
+(deftest loaded-var-answers-a-var-of-a-loaded-namespace
+  (is (= #'working-ctor (resolve/loaded-var `working-ctor)))
+  (is (= #'clojure.core/map (resolve/loaded-var 'clojure.core/map))))
+
+(deftest loaded-var-never-loads
+  (remove-ns 'hive-spi.resolve-fixture)
+  (dosync (alter @#'clojure.core/*loaded-libs* disj 'hive-spi.resolve-fixture))
+  (is (nil? (resolve/loaded-var 'hive-spi.resolve-fixture/answer)))
+  (is (nil? (find-ns 'hive-spi.resolve-fixture))
+      "the namespace is still not loaded after the call"))
+
+(deftest loaded-var-is-total
+  (testing "a missing var, an unqualified symbol, a class name, a non-symbol"
+    (is (nil? (resolve/loaded-var 'clojure.core/no-such-var)))
+    (is (nil? (resolve/loaded-var 'map)))
+    (is (nil? (resolve/loaded-var 'java.lang/String)))
+    (is (nil? (resolve/loaded-var nil)))
+    (is (nil? (resolve/loaded-var "clojure.core/map")))))

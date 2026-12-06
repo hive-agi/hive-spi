@@ -64,6 +64,25 @@
      :default
      (r/err :resolve/unsupported {:sym sym})))
 
+(defn loaded-var
+  "The var SYM names when its namespace is ALREADY loaded, else nil. Never
+   loads anything and never throws.
+
+   For a call path that must not `require`: a guard judging a call must not
+   pull the host's registry into the image, a shutdown path must not load
+   code that was never used, and a request landing between a reloader's
+   unload and load passes must not load the namespace on the request thread.
+   An unqualified SYM, a name that is not a var (a class, say) and a runtime
+   without `find-ns` all answer nil."
+  [sym]
+  #?(:clj  (try
+             (when-let [ns-name (and (qualified-symbol? sym) (namespace sym))]
+               (when-let [the-ns (find-ns (symbol ns-name))]
+                 (let [v (ns-resolve the-ns (symbol (name sym)))]
+                   (when (var? v) v))))
+             (catch Throwable _ nil))
+     :default (when false sym)))
+
 (defn construct
   "Resolve the zero-arity constructor CTOR-SYM and call it.
    Answers (ok instance), the soft-resolve err, or :resolve/ctor-failed when
@@ -132,6 +151,8 @@
 (tc/ann-op absence?)
 (m/=> soft-resolve [:=> [:cat :qualified-symbol] Resolution])
 (tc/ann-op soft-resolve)
+(m/=> loaded-var [:=> [:cat :any] [:maybe [:fn var?]]])
+(tc/ann-op loaded-var)
 (m/=> construct [:=> [:cat :qualified-symbol] Resolution])
 (tc/ann-op construct)
 (m/=> absent? [:=> [:cat [:maybe :map]] :boolean])
