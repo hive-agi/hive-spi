@@ -1,0 +1,12 @@
+{:ns-keyword-value "{\"relation\":\"kg-edge\\/depends-on\"}",
+ :plain-keyword-value "{\"status\":\"done\"}",
+ :mixed-vector "{\"rels\":[\"a\",\"b\\/c\"]}",
+ :ns-key-is-named "{\"from\":\"x\"}",
+ :ns-symbol-value "{\"sym\":\"ns\\/sym\"}",
+ :set-becomes-array "{\"s\":[\"x\\/y\"]}",
+ :nested-map "{\"m\":{\"op\":\"kg.tx\\/replace-form\",\"n\":1}}",
+ :notice-first "{\"notice\":\"n\",\"a\":1}",
+ :error-1 "{\"error\":\"carto\\/refused\"}",
+ :error-detail "{\"missing\":[\"acme.util\\/total-weight\"],\"error\":\"missing-cluster-deps\"}",
+ :name-only "{\"relation\":\"depends-on\"}",
+ :no-escape-slash "{\"relation\":\"kg-edge/depends-on\"}"}

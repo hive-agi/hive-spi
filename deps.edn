@@ -11,7 +11,12 @@
         io.github.hive-agi/hive-dsl {:mvn/version "0.6.2"}
 
         ;; metosin/malli — schema for the WorkflowAST node map.
-        metosin/malli {:mvn/version "0.20.3"}}
+        metosin/malli {:mvn/version "0.20.3"}
+
+        ;; clojure.data.json — hive-spi.mcp.content encodes MCP text content.
+        ;; Already on the classpath through hive-dsl 0.6.2 at this version;
+        ;; declared here because hive-spi now requires it directly.
+        org.clojure/data.json {:mvn/version "2.5.2"}}
 
  :aliases
  {:dev  {:extra-paths ["dev" "test"]
