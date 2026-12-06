@@ -54,6 +54,7 @@
    [hive-spi.schema.typed]
    [hive-spi.schema.typed-contract]
    [hive-spi.slot]
+   [hive-spi.text]
    [hive-spi.time.clock-portable]
    [hive-spi.time.ports]
    [hive-spi.vector.host-services]
