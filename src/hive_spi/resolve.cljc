@@ -64,21 +64,6 @@
      :default
      (r/err :resolve/unsupported {:sym sym})))
 
-(defn resolve-or-nil
-  "The var SYM names, loading its namespace on demand, or nil. Never throws.
-
-   The nil-answering adapter over `soft-resolve`, for a caller that only asks
-   'is it there?' and has no use for the reason. nil covers every err of
-   soft-resolve (absent, missing var, broken, unsupported) and also a
-   Throwable that is not an Exception: a namespace whose transitive
-   dependency is missing can throw NoClassDefFoundError, an Error, which
-   soft-resolve lets through. A caller that must tell ABSENT from BROKEN
-   uses soft-resolve instead."
-  [sym]
-  #?(:clj  (try (:ok (soft-resolve sym))
-                (catch Throwable _ nil))
-     :default (:ok (soft-resolve sym))))
-
 (defn loaded-var
   "The var SYM names when its namespace is ALREADY loaded, else nil. Never
    loads anything and never throws.
@@ -166,8 +151,6 @@
 (tc/ann-op absence?)
 (m/=> soft-resolve [:=> [:cat :qualified-symbol] Resolution])
 (tc/ann-op soft-resolve)
-(m/=> resolve-or-nil [:=> [:cat :qualified-symbol] [:maybe [:fn var?]]])
-(tc/ann-op resolve-or-nil)
 (m/=> loaded-var [:=> [:cat :any] [:maybe [:fn var?]]])
 (tc/ann-op loaded-var)
 (m/=> construct [:=> [:cat :qualified-symbol] Resolution])
