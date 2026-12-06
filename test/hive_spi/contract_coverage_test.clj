@@ -30,6 +30,7 @@
    "src/hive_spi/kg"
    "src/hive_spi/lifecycle"
    "src/hive_spi/log"
+   "src/hive_spi/mcp"
    "src/hive_spi/memory"
    "src/hive_spi/projection"
    ;; schema/ minus typed_ann.clj: it holds macros only (no defn) and needs
