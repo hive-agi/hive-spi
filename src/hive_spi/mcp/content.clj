@@ -106,13 +106,16 @@
            [:escape-slash? {:optional true} :boolean]
            [:is-error? {:optional true} :boolean]]])
 
+(def ^:private JsonScalar
+  [:or :nil :string :int :boolean :keyword :qualified-keyword :qualified-symbol])
+
 (def ^:private JsonValue
-  "A value the generator offers to `to-json`: data.json can write all of it."
-  [:schema {:registry {::json [:or :nil :string :int :boolean :keyword :qualified-keyword
-                               :qualified-symbol
-                               [:vector {:max 3} [:ref ::json]]
-                               [:map-of {:max 3} :keyword [:ref ::json]]]}}
-   ::json])
+  "A value `to-json` writes: a scalar, or a vector or keyword-keyed map of
+   scalars. Kept one level deep and non-recursive on purpose: the typed
+   projection (hive-spi.schema.typed) does not follow a recursive :ref."
+  [:or JsonScalar
+   [:vector {:max 3} JsonScalar]
+   [:map-of {:max 3} :keyword JsonScalar]])
 
 (m/=> faithful-json-value [:=> [:cat :any] :any])
 (tc/ann-op faithful-json-value)
