@@ -119,15 +119,44 @@
    zone or offset the host provides."
   [:re #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.*$"])
 
+(defn- -pad [width n]
+  (let [s (str n)] (str (apply str (repeat (- width (count s)) \0)) s)))
+
+(defn- -utc-renderings
+  "The UTC `yyyyMMddHHmmss` stamp and ISO-8601 rendering of non-negative
+   epoch MILLIS, by integer arithmetic only (civil-from-days), so the
+   generated clock is portable and its three readings agree."
+  [millis]
+  (let [days (quot millis 86400000)
+        ms   (rem millis 86400000)
+        z    (+ days 719468)
+        era  (quot z 146097)
+        doe  (- z (* era 146097))
+        yoe  (quot (- doe (quot doe 1460) (- (quot doe 36524)) (quot doe 146096)) 365)
+        doy  (- doe (+ (* 365 yoe) (quot yoe 4) (- (quot yoe 100))))
+        mp   (quot (+ (* 5 doy) 2) 153)
+        day  (inc (- doy (quot (+ (* 153 mp) 2) 5)))
+        mon  (if (< mp 10) (+ mp 3) (- mp 9))
+        year (+ yoe (* era 400) (if (<= mon 2) 1 0))
+        hh   (quot ms 3600000)
+        mm   (quot (rem ms 3600000) 60000)
+        ss   (quot (rem ms 60000) 1000)
+        sss  (rem ms 1000)]
+    [(str (-pad 4 year) (-pad 2 mon) (-pad 2 day) (-pad 2 hh) (-pad 2 mm) (-pad 2 ss))
+     (str (-pad 4 year) "-" (-pad 2 mon) "-" (-pad 2 day) "T"
+          (-pad 2 hh) ":" (-pad 2 mm) ":" (-pad 2 ss) "." (-pad 3 sss) "Z")]))
+
 (def Clock
-  "An IClock implementation. Generates a frozen clock at a generated instant."
+  "An IClock implementation. Generates a frozen UTC clock at a generated
+   instant, its stamp and ISO rendering derived from its millis."
   [:fn {:error/message "must satisfy IClock"
         :gen/schema    [:int {:min 0 :max 4102444800000}]
         :gen/fmap      (fn [millis]
-                         (reify IClock
-                           (clock-millis [_] millis)
-                           (clock-stamp [_] "19700101000000")
-                           (clock-iso [_] "1970-01-01T00:00:00Z")))}
+                         (let [[stamp iso] (-utc-renderings millis)]
+                           (reify IClock
+                             (clock-millis [_] millis)
+                             (clock-stamp [_] stamp)
+                             (clock-iso [_] iso))))}
    #(satisfies? IClock %)])
 
 (m/=> set-clock! [:=> [:cat Clock] Clock])

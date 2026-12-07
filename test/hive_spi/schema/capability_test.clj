@@ -2,9 +2,11 @@
   "Capability-manifest projections over a duck-typed manifest: coverage
    counts, the catalog, a command's contract, the per-param merge and the
    flat wire view."
-  (:require [hive-schemas.test :as hst]
+  (:require [clojure.test :refer [deftest is]]
+            [hive-schemas.test :as hst]
             [hive-spi.schema.capability :as cap]
-            [hive-test.golden :refer [deftest-golden]]))
+            [hive-test.golden :refer [deftest-golden]]
+            [malli.core :as m]))
 
 ;; SPDX-License-Identifier: MIT
 
@@ -57,3 +59,10 @@
    :flat     (-> (cap/flat-input-schema manifest {:properties-mode :envelope-only})
                  (update :properties #(into (sorted-map) %))
                  (dissoc :x-hive/commands))})
+
+;; Real addon manifests declare :group as a string ("misc", "action", ...).
+(deftest a-string-group-is-a-command-spec
+  (let [manifest {:tool "t" :all-commands #{"x"} :commands [{:command "x" :group "misc"}]}]
+    (is (m/validate cap/CommandSpec {:command "x" :group "misc"}))
+    (is (m/validate cap/Manifest manifest))
+    (is (= "misc" (get-in (cap/catalog manifest) ["x" :group])))))

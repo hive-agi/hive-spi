@@ -560,9 +560,29 @@
 ;; documented shapes; a backend's transaction report is open (its keys are the
 ;; backend's), so it is a map, and every read may miss.
 
+(def ^:private empty-registry
+  "An empty ISwarmRegistry: every read misses, every write answers an empty
+   report. What the Registry schema generates."
+  (reify ISwarmRegistry
+    (add-slave! [_ _ _] {})
+    (get-slave [_ _] nil)
+    (update-slave! [_ _ _] {})
+    (remove-slave! [_ _] {})
+    (get-all-slaves [_] [])
+    (get-slaves-by-status [_ _] [])
+    (get-slaves-by-project [_ _] [])
+    (add-task! [_ _ _ _] {})
+    (get-task [_ _] nil)
+    (update-task! [_ _ _] {})
+    (get-tasks-for-slave [_ _] [])
+    (get-tasks-for-slave [_ _ _] [])))
+
 (def Registry
-  "Any ISwarmRegistry implementation."
-  [:fn {:error/message "an ISwarmRegistry"} #(satisfies? ISwarmRegistry %)])
+  "Any ISwarmRegistry implementation. Generates an empty registry."
+  [:fn {:error/message "an ISwarmRegistry"
+        :gen/schema    :nil
+        :gen/fmap      (fn [_] empty-registry)}
+   #(satisfies? ISwarmRegistry %)])
 
 (def ^:private Id [:string {:min 1}])
 (def ^:private TxReport [:maybe :map])
