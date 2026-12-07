@@ -20,9 +20,10 @@
 
         ;; jsonista — the JVM backend of hive-spi.json (encode/decode), which
         ;; hive-spi.mcp.content/to-json delegates to. Pulls jackson-core,
-        ;; jackson-databind and jackson-datatype-jsr310 2.22.3; 2.22 is the
-        ;; first line with JsonWriteFeature/ESCAPE_FORWARD_SLASHES, which keeps
-        ;; data.json's escaped "/" on the wire.
+        ;; jackson-databind and jackson-datatype-jsr310 2.22.3. hive-spi.json
+        ;; needs JsonWriteFeature/ESCAPE_FORWARD_SLASHES and
+        ;; WRITE_HEX_UPPER_CASE (present in jackson-core 2.17.0 through
+        ;; 2.22.3, checked with javap) to keep data.json's bytes on the wire.
         metosin/jsonista {:mvn/version "1.0.2"}}
 
  :aliases
