@@ -10,4 +10,5 @@
   "src/hive_spi/schema/capability.cljc::flat-input-schema" {:body-loc 49}
   "src/hive_spi/schema/capability.cljc::merge-params" {:body-loc 50}
   "src/hive_spi/schema/help.cljc::schema->help-rows" {:nesting-depth 7}
-  "src/hive_spi/working_memory/entry.cljc::delta-of" {:cyclomatic 13}}}
+  "src/hive_spi/working_memory/entry.cljc::delta-of" {:cyclomatic 13}}
+ :with-redefs {:count 4, :roots ["src" "test"], :where {"test/hive_spi/await/stub_conformance_test.clj" 1, "test/hive_spi/schema/typed_contract_test.clj" 1, "test/hive_spi/working_memory/reference_store_test.clj" 2}}}
