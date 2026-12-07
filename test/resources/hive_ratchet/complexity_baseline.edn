@@ -1,0 +1,13 @@
+{:since "2026-12-07"
+ :thresholds {:arity 4, :body-loc 48, :cyclomatic 9, :nesting-depth 6, :rebinding 0}
+ :functions
+ {"src/hive_spi/artifact/record.cljc::from-manifest-line" {:body-loc 67}
+  "src/hive_spi/await/bounded_regex.clj::nested-quantifier?" {:cyclomatic 10, :rebinding 1}
+  "src/hive_spi/await/spec.cljc::allowed!" {:arity 5}
+  "src/hive_spi/await/spec.cljc::unknown-keys" {:nesting-depth 8}
+  "src/hive_spi/ingest/registry.clj::put!" {:arity 5}
+  "src/hive_spi/provider.cljc::via-capable" {:arity 5}
+  "src/hive_spi/schema/capability.cljc::flat-input-schema" {:body-loc 49}
+  "src/hive_spi/schema/capability.cljc::merge-params" {:body-loc 50}
+  "src/hive_spi/schema/help.cljc::schema->help-rows" {:nesting-depth 7}
+  "src/hive_spi/working_memory/entry.cljc::delta-of" {:cyclomatic 13}}}
