@@ -172,6 +172,14 @@
         :gen/fmap      (fn [n] (Instant/ofEpochSecond n))}
    #(instance? Instant %)])
 
+(def Stamp
+  "A :created / :updated / :expires value as an entry may carry it.
+   parse-instant reads ANY value (nil for whatever is not a parseable
+   timestamp string) and normalize keeps what it is handed, so a store may
+   stamp an ISO string in any of its forms, an Instant, a Date, epoch millis
+   or nil. Generates ISO strings, Instants, millis and nil."
+  [:any {:gen/schema [:or Timestamp InstantValue [:int {:min 0 :max 4102444800000}] :nil]}])
+
 (def TypeToken
   "An entry :type as callers hand it: a keyword, a string, or anything
    `str` renders."
@@ -187,9 +195,9 @@
    [:content {:optional true} :any]
    [:tags {:optional true} [:maybe [:or [:sequential :any] [:set :any]]]]
    [:project-id {:optional true} [:maybe :string]]
-   [:created {:optional true} [:maybe Timestamp]]
-   [:updated {:optional true} [:maybe Timestamp]]
-   [:expires {:optional true} [:maybe Timestamp]]])
+   [:created {:optional true} Stamp]
+   [:updated {:optional true} Stamp]
+   [:expires {:optional true} Stamp]])
 
 (def NormalizedEntry
   "What `normalize` answers: the store-side defaults filled."

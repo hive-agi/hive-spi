@@ -309,17 +309,21 @@
    #(satisfies? ports/ISource %)])
 
 (def LawResult
-  [:map [:law/id :qualified-keyword] [:law/rung :keyword]
-   [:status [:enum :pass :fail :skip]] [:reason {:optional true} :string]])
+  "What `run-law` answers. It echoes the law's :law/id and :law/rung, and
+   register-law! admits any map carrying a :law/id, so both are what the law
+   carried. A skip's :reason is the check's own :skip value (any), a
+   failure's its :detail."
+  [:map [:law/id :any] [:law/rung :any]
+   [:status [:enum :pass :fail :skip]] [:reason {:optional true} :any]])
 
 (def Report
   [:map
    [:ok :boolean]
    [:results [:vector LawResult]]
-   [:passes [:vector :qualified-keyword]]
+   [:passes [:vector :any]]
    [:failures [:vector :map]]
    [:skips [:vector :map]]
-   [:rungs-measured [:set :keyword]]])
+   [:rungs-measured [:set :any]]])
 
 (def Ctx [:maybe [:map {:closed false} [:opts {:optional true} [:maybe :map]]
                   [:limit-opts {:optional true} [:maybe :map]]]])

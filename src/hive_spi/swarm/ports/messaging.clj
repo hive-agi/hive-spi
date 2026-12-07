@@ -430,8 +430,16 @@
    #(satisfies? IEventBus %)])
 
 (def InboxSink
-  "Any IInboxSink implementation."
-  [:fn {:error/message "an IInboxSink"} #(satisfies? IInboxSink %)])
+  "Any IInboxSink implementation. Generates a sink that accepts no
+   recipient (so a generated sink never captures a real delivery)."
+  [:fn {:error/message "an IInboxSink"
+        :gen/schema    [:enum :gen/sink-a :gen/sink-b]
+        :gen/fmap      (fn [id]
+                         (reify IInboxSink
+                           (sink-id [_] id)
+                           (accepts? [_ _] false)
+                           (-deliver! [_ _] {:delivered? false :sink id})))}
+   #(satisfies? IInboxSink %)])
 
 (def Envelope
   "The message envelope `deliver!` routes. Permissive in: an invalid envelope

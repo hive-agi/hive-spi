@@ -47,9 +47,20 @@
   []
   (slot/clear! store-slot))
 
+(def ^:private empty-store
+  "An ISpawnStore that keeps nothing. What the SpawnStore schema generates."
+  (reify ISpawnStore
+    (add-slave! [_ _ _] nil)
+    (remove-slave! [_ _] nil)
+    (update-slave! [_ _ _] nil)
+    (claims-for-slave [_ _] [])))
+
 (def SpawnStore
-  "Any ISpawnStore implementation."
-  [:fn {:error/message "an ISpawnStore"} #(satisfies? ISpawnStore %)])
+  "Any ISpawnStore implementation. Generates a store that keeps nothing."
+  [:fn {:error/message "an ISpawnStore"
+        :gen/schema    :nil
+        :gen/fmap      (fn [_] empty-store)}
+   #(satisfies? ISpawnStore %)])
 
 (m/=> set-store! [:=> [:cat SpawnStore] SpawnStore])
 (tc/ann-op set-store!)
