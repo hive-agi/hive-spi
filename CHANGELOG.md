@@ -24,6 +24,25 @@ contribute a version conflict to a consumer's tree.
 
 ### Added
 
+- `hive-spi.json` (cljc): `encode`, `decode`, `decode-or-nil` and
+  `decode-stream` (JVM and babashka), one home for the JSON helpers the fleet
+  copies. `encode` writes byte for byte what clojure.data.json 2.5.2 wrote
+  ("/" escaped unless `:escape-slash? false`, non-ASCII as lowercase
+  `\uXXXX`, keywords and symbols by name, Date with its milliseconds, Float by
+  `Float.toString`, Java maps, collections and arrays) and refuses what it
+  refused with ex-info `{:json/error :json/unencodable :json/class ...}`.
+  Backends: Jackson through jsonista on the JVM, cheshire under babashka
+  (`bb test:bb` runs the same rows), js/JSON in ClojureScript (compile gate
+  only). `decode` throws ex-info `{:json/error :json/invalid}`;
+  `decode-or-nil` never throws. `hive-spi.mcp.content/to-json` now encodes
+  through it; its golden bytes are unchanged.
+- Dependency: `metosin/jsonista 1.0.2`, which brings jackson-core,
+  jackson-databind and jackson-datatype-jsr310 2.22.3 to every consumer's
+  tree. hive-spi.json needs jackson-core >= 2.17 (`JsonWriteFeature`
+  `ESCAPE_FORWARD_SLASHES`, `WRITE_HEX_UPPER_CASE`); an older resolved Jackson
+  fails loudly when the namespace loads. A decoded small integer is now an
+  Integer and a big one a BigInteger (data.json gave Long and BigInt).
+
 - `hive-spi.worktree`: the worktree contract. `WorktreeRecord`
   {:repo :path :branch :owner :card :base :created}; the protocol
   `IOwnerLiveness` (`owner-status` answers :live, :parked, :dead or :unknown,
