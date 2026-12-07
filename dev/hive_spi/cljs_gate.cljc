@@ -68,4 +68,6 @@
    [hive-spi.workflow.strategy]
    [hive-spi.working-memory.entry]
    [hive-spi.working-memory.lifecycle]
-   [hive-spi.working-memory.ports]))
+   [hive-spi.working-memory.ports]
+   [hive-spi.worktree]
+   [hive-spi.worktree.registry]))
