@@ -53,3 +53,9 @@ jobs:
       # rows as the JVM; nothing else exercises it.
       - name: Run babashka tests
         run: bb test:bb
+
+      # The ClojureScript branch of every .cljc under src/ is only compiled,
+      # never run (no cljs test runner): this cold compile gate fails on any
+      # warning located in this repository (scripts/cljs-check.sh).
+      - name: ClojureScript compile gate
+        run: scripts/cljs-check.sh
