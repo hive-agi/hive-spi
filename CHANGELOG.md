@@ -36,6 +36,20 @@ contribute a version conflict to a consumer's tree.
   only). `decode` throws ex-info `{:json/error :json/invalid}`;
   `decode-or-nil` never throws. `hive-spi.mcp.content/to-json` now encodes
   through it; its golden bytes are unchanged.
+  What it writes is a CLOSED table: data.json's open `JSONWriter` protocol is
+  gone from this path, so a consumer's `extend-protocol JSONWriter` (or
+  `extend` of `clojure.data.json/JSONWriter`) no longer applies to `encode`
+  or `to-json`; such a value is refused with the ex-info above. Turn it into
+  data `encode` writes before calling it.
+  Also as data.json: an empty Java array is `null`. Nesting is limited to
+  2000 levels on the JVM and under babashka (data.json overflowed the
+  default stack near 2700 on the JVM; Jackson's default limit of 1000 is
+  raised); deeper data, and a `java.sql.Time` (data.json let an
+  UnsupportedOperationException escape), are refused with the same ex-info.
+  Under babashka `encode` writes into one StringBuilder in one pass, about
+  4 times faster than before on a 31 kB value (median 38 ms -> 9 ms; still
+  about 13 times slower than data.json's 0.7 ms there; the JVM path is
+  unchanged).
 - Dependency: `metosin/jsonista 1.0.2`, which brings jackson-core,
   jackson-databind and jackson-datatype-jsr310 2.22.3 to every consumer's
   tree. hive-spi.json needs jackson-core >= 2.17 (`JsonWriteFeature`

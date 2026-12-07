@@ -274,6 +274,67 @@
          (is (= :json/unencodable (:json/error d)) (str label " " (pr-str d)))
          (is (= cls (:json/class d)) (str label))))))
 
+;; =============================================================================
+;; DRY-JSON-2-NITS (review 20261207144507-3c62b1db). Literals from
+;; dev/hive_spi/json_probe.clj, i.e. what clojure.data.json 2.5.2 wrote.
+;; =============================================================================
+
+#?(:clj
+   (def empty-array-rows
+     "[label input bytes-with-slash-escaped bytes-with-slash-raw]: data.json's
+      write-generic wrote a Java array as (seq arr), so an EMPTY one is null.
+      An empty java.util.Collection stays []."
+     [[:empty-object-array    (object-array 0)                    "null"       "null"]
+      [:empty-int-array       (int-array 0)                       "null"       "null"]
+      [:empty-array-in-vector [(int-array 0)]                     "[null]"     "[null]"]
+      [:empty-array-in-map    {:a (long-array 0)}                 "{\"a\":null}" "{\"a\":null}"]
+      [:empty-array-in-array  (object-array [(object-array 0) 1]) "[null,1]"   "[null,1]"]
+      [:empty-array-list      (java.util.ArrayList.)              "[]"         "[]"]]))
+
+#?(:clj
+   (deftest encode-empty-java-array-is-null
+     (doseq [[label input slashed raw] empty-array-rows]
+       (is (= slashed (json/encode input)) (str label " escape-slash"))
+       (is (= raw (json/encode input {:escape-slash? false})) (str label " raw slash")))))
+
+(defn- nest
+  "N vectors nested around 1, the shape of the probe's depth rows."
+  [n]
+  (reduce (fn [x _] [x]) 1 (range n)))
+
+(defn- brackets
+  "What data.json 2.5.2 wrote for (nest N): the probe checks this text
+   against data.json at every depth these rows use."
+  [n]
+  (str (apply str (repeat n "[")) "1" (apply str (repeat n "]"))))
+
+#?(:clj
+   (deftest encode-nesting-depth
+     (testing "data.json wrote these depths; Jackson's default limit refused past 1000"
+       (doseq [n [999 1000 1001 2000]]
+         (is (= (brackets n) (json/encode (nest n))) (str "depth " n))))
+     (testing "past the stated limit (2000): the documented ex-info, on the JVM and under bb"
+       (let [d (try (json/encode (nest 2001)) :no-throw
+                    (catch clojure.lang.ExceptionInfo e (ex-data e))
+                    (catch Throwable e {:other (class e)}))]
+         (is (= :json/unencodable (:json/error d)) (pr-str d))
+         (is (= 2000 (:json/max-depth d)))))
+     (testing "a map counts as a level too"
+       (is (= :json/unencodable
+              (try (json/encode (reduce (fn [x _] {:k x}) 1 (range 2001))) nil
+                   (catch clojure.lang.ExceptionInfo e (:json/error (ex-data e)))))))))
+
+#?(:bb nil
+   :clj
+   (deftest encode-sql-time-is-refused-with-ex-info
+     ;; data.json threw UnsupportedOperationException (java.sql.Time has no
+     ;; instant). babashka cannot construct a java.sql.Time, so JVM only.
+     (let [d (try (json/encode (java.sql.Time. 0)) :no-throw
+                  (catch clojure.lang.ExceptionInfo e (ex-data e))
+                  (catch Throwable e {:other (class e)}))]
+       (is (= :json/unencodable (:json/error d)) (pr-str d))
+       (is (= "java.sql.Time" (:json/class d))))))
+
 (deftest nil-key-refused-alike-on-every-host
   (let [d (try (json/encode {nil 1}) nil
                (catch #?(:clj clojure.lang.ExceptionInfo :cljs :default) e (ex-data e)))]

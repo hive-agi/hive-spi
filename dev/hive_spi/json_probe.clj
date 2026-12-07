@@ -59,7 +59,36 @@
    [:locale java.util.Locale/ROOT]
    [:fn (fn [] 1)]
    [:character \a]
-   [:sql-time (java.sql.Time. 0)]])
+   [:sql-time (java.sql.Time. 0)]
+   ;; DRY-JSON-2-NITS (review 20261207144507-3c62b1db): empty Java arrays
+   [:empty-object-array (object-array 0)]
+   [:empty-int-array (int-array 0)]
+   [:empty-array-in-vector [(int-array 0)]]
+   [:empty-array-in-map {:a (long-array 0)}]
+   [:empty-array-in-array (object-array [(object-array 0) 1])]
+   [:empty-array-list (java.util.ArrayList.)]])
+
+(defn nest
+  "N vectors nested around 1."
+  [n]
+  (reduce (fn [x _] [x]) 1 (range n)))
+
+(defn brackets
+  "The text the depth rows of hive-spi.json-test expect for (nest N)."
+  [n]
+  (str (apply str (repeat n "[")) "1" (apply str (repeat n "]"))))
+
+(defn depth-rows
+  "For each depth N: does data.json 2.5.2 write (nest N) as (brackets N)?
+   Run in a thread with a 512 MB stack, so data.json does not overflow."
+  [ns]
+  (let [p (promise)
+        f (fn [] (deliver p (vec (for [n ns]
+                                   [n (= (brackets n) (dj/write-str (nest n)))]))))
+        t (Thread. nil ^Runnable f "depth-probe" (* 512 1024 1024))]
+    (.start t)
+    (.join t)
+    @p))
 
 (defn -main [& _]
   (println "TZ" (str (java.util.TimeZone/getDefault)))
@@ -68,4 +97,5 @@
     (println label slash
              (try (pr-str (dj/write-str x :escape-slash slash))
                   (catch Throwable e (str "THROWS " (.getName (class e)) " " (pr-str (ex-message e)))))))
+  (println "depth (nest N) written as (brackets N)" (depth-rows [999 1000 1001 2000 2001 5000 16384 16385]))
   (shutdown-agents))
