@@ -159,6 +159,123 @@
        (is (nil? (json/decode-stream (rdr "  \n"))) "so does a blank one")
        (is (invalid? #(json/decode-stream (rdr "{\"a\":")))))))
 
+;; =============================================================================
+;; Review rows (PR 63, review 20261207140104-77d40db2). Every expected literal
+;; is what clojure.data.json 2.5.2 wrote for that input, taken by running it
+;; (dev/hive_spi/json_probe.clj), with the default zone America/Bahia where
+;; the output depends on the zone.
+;; =============================================================================
+
+(defrecord Rec [a b])
+
+#?(:clj
+   (defn- in-zone
+     "(F) with the JVM default time zone set to ZONE, then restored."
+     [zone f]
+     (let [before (java.util.TimeZone/getDefault)]
+       (try (java.util.TimeZone/setDefault (java.util.TimeZone/getTimeZone ^String zone))
+            (f)
+            (finally (java.util.TimeZone/setDefault before))))))
+
+#?(:clj
+   (def review-rows
+     "[label input bytes-with-slash-escaped bytes-with-slash-raw]."
+     [[:date-millis      (java.util.Date. 1234)
+       "\"1970-01-01T00:00:01.234Z\"" "\"1970-01-01T00:00:01.234Z\""]
+      [:timestamp        (java.sql.Timestamp. 1234)
+       "\"1970-01-01T00:00:01.234Z\"" "\"1970-01-01T00:00:01.234Z\""]
+      [:timestamp-nanos  (doto (java.sql.Timestamp. 1234) (.setNanos 234567891))
+       "\"1970-01-01T00:00:01.234567891Z\"" "\"1970-01-01T00:00:01.234567891Z\""]
+      [:instant-nanos    (java.time.Instant/parse "2026-12-07T12:00:00.123456789Z")
+       "\"2026-12-07T12:00:00.123456789Z\"" "\"2026-12-07T12:00:00.123456789Z\""]
+      [:float-0.1        (float 0.1)        "0.1"     "0.1"]
+      [:float-max        (float 3.4e38)     "3.4E38"  "3.4E38"]
+      [:float-1          (float 1)          "1.0"     "1.0"]
+      [:array-list       (java.util.ArrayList. [1 :a/b "c/d"])
+       "[1,\"b\",\"c\\/d\"]" "[1,\"b\",\"c/d\"]"]
+      [:java-hash-map    (java.util.HashMap. {"k/x" :v/w})
+       "{\"k\\/x\":\"w\"}" "{\"k/x\":\"w\"}"]
+      [:object-array     (object-array [1 "a"])   "[1,\"a\"]" "[1,\"a\"]"]
+      [:int-array        (int-array [1 2])        "[1,2]"     "[1,2]"]
+      [:long-array       (long-array [1 2])       "[1,2]"     "[1,2]"]
+      [:double-array     (double-array [1.5])     "[1.5]"     "[1.5]"]
+      [:boolean-array    (boolean-array [true])   "[true]"    "[true]"]
+      [:byte-array       (byte-array [1 2 3])     "[1,2,3]"   "[1,2,3]"]
+      [:record           (->Rec 1 2)              "{\"a\":1,\"b\":2}" "{\"a\":1,\"b\":2}"]
+      [:record-extra-key (assoc (->Rec 1 2) :c 3) "{\"a\":1,\"b\":2,\"c\":3}" "{\"a\":1,\"b\":2,\"c\":3}"]
+      [:string-builder   (StringBuilder. "a/b")   "\"a\\/b\""  "\"a/b\""]
+      [:char-key         {\a 1}                   "{\"a\":1}" "{\"a\":1}"]
+      [:double-key       {1.5 1}                  "{\"1.5\":1}" "{\"1.5\":1}"]
+      [:uuid-key         {(java.util.UUID/fromString "8a1c3f0e-1111-2222-3333-944455556666") 1}
+       "{\"8a1c3f0e-1111-2222-3333-944455556666\":1}" "{\"8a1c3f0e-1111-2222-3333-944455556666\":1}"]]))
+
+#?(:clj
+   (deftest encode-review-rows
+     (doseq [[label input slashed raw] review-rows]
+       (is (= slashed (json/encode input)) (str label " escape-slash"))
+       (is (= raw (json/encode input {:escape-slash? false})) (str label " raw slash")))))
+
+#?(:clj
+   (deftest encode-zone-dependent-rows
+     (testing "java.sql.Date is its local date at the start of the day in the default zone"
+       (in-zone "America/Bahia"
+                #(is (= "\"1969-12-31T03:00:00Z\"" (json/encode (java.sql.Date. 0))))))
+     (testing "a Date map KEY is its toString, as data.json's key-fn str writes it"
+       (in-zone "America/Bahia"
+                #(is (= "{\"Wed Dec 31 21:00:00 GMT-03:00 1969\":1}"
+                        (json/encode {(java.util.Date. 0) 1})))))))
+
+#?(:clj
+   (defn- refusal
+     "The ex-data of what (encode X) throws, or :no-throw."
+     [x]
+     (try (json/encode x) :no-throw
+          (catch clojure.lang.ExceptionInfo e (ex-data e))
+          (catch Throwable e {:other (class e)}))))
+
+#?(:clj
+   (def refused-rows
+     "[label input class-name]: data.json 2.5.2 threw for each of these."
+     [[:ex-info         (ex-info "boom" {:a 1})                     "clojure.lang.ExceptionInfo"]
+      [:throwable       (Throwable. "x")                            "java.lang.Throwable"]
+      [:atom            (atom 1)                                    "clojure.lang.Atom"]
+      [:delay           (delay 1)                                   "clojure.lang.Delay"]
+      [:var             #'clojure.core/str                          "clojure.lang.Var"]
+      [:class           String                                      "java.lang.Class"]
+      [:local-date      (java.time.LocalDate/of 2026 12 7)          "java.time.LocalDate"]
+      [:local-date-time (java.time.LocalDateTime/of 2026 12 7 12 0) "java.time.LocalDateTime"]
+      [:zoned-date-time (java.time.ZonedDateTime/of 2026 12 7 12 0 0 0 java.time.ZoneOffset/UTC)
+       "java.time.ZonedDateTime"]
+      [:offset-date-time (java.time.OffsetDateTime/of 2026 12 7 12 0 0 0 java.time.ZoneOffset/UTC)
+       "java.time.OffsetDateTime"]
+      [:duration        (java.time.Duration/ofSeconds 90)           "java.time.Duration"]
+      [:uri             (java.net.URI. "http://x/y")                "java.net.URI"]
+      [:url             (java.net.URL. "http://x/y")                "java.net.URL"]
+      [:file            (java.io.File. "/tmp/x")                    "java.io.File"]
+      [:optional        (java.util.Optional/of 1)                   "java.util.Optional"]
+      [:object          (Object.)                                   "java.lang.Object"]
+      [:locale          java.util.Locale/ROOT                       "java.util.Locale"]
+      [:character       \a                                          "java.lang.Character"]
+      [:char-array      (char-array "ab")                           "java.lang.Character"]
+      [:float-nan       Float/NaN                                   "java.lang.Float"]
+      [:float-inf       Float/POSITIVE_INFINITY                     "java.lang.Float"]
+      [:double-nan      ##NaN                                       "java.lang.Double"]
+      [:double-neg-inf  ##-Inf                                      "java.lang.Double"]
+      [:nested          {:ok 1 :detail {:e (ex-info "x" {})}}       "clojure.lang.ExceptionInfo"]]))
+
+#?(:clj
+   (deftest encode-refuses-what-data-json-refused
+     (doseq [[label input cls] refused-rows]
+       (let [d (refusal input)]
+         (is (= :json/unencodable (:json/error d)) (str label " " (pr-str d)))
+         (is (= cls (:json/class d)) (str label))))))
+
+(deftest nil-key-refused-alike-on-every-host
+  (let [d (try (json/encode {nil 1}) nil
+               (catch #?(:clj clojure.lang.ExceptionInfo :cljs :default) e (ex-data e)))]
+    (is (= :json/unencodable (:json/error d)))
+    (is (= "nil" (:json/class d)))))
+
 (deftest round-trip
   (let [data {:id "x/1" :n 3 :tags ["a" "caf\u00e9"] :nested {:ok true :v nil}}]
     (is (= data (json/decode (json/encode data))))
