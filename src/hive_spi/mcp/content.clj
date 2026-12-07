@@ -4,7 +4,10 @@
    they encode with.
 
    The encoding is the one hive-carto handlers.common established, and a
-   golden test pins it:
+   golden test pins it. `to-json` shapes the data (the faithful step, the
+   :notice order) and hands it to hive-spi.json/encode, which writes the
+   bytes clojure.data.json wrote (on jsonista since DRY-JSON-2); the
+   data.json named below is the behaviour, kept byte for byte:
    - a namespaced keyword or symbol VALUE keeps its namespace on the wire
      (:kg-edge/depends-on -> \"kg-edge/depends-on\"); clojure.data.json alone
      writes only its name. Unqualified values and all map KEYS are left to
@@ -24,7 +27,7 @@
      :is-error?     (default false) error-result only: true adds
                                     :isError true to the content item, as
                                     hive-mcp mcp-error and hive-compose do."
-  (:require [clojure.data.json :as json]
+  (:require [hive-spi.json :as json]
             [malli.core :as m]
             [hive-spi.schema.typed-contract :as tc]))
 
@@ -58,8 +61,8 @@
    :faithful? and :escape-slash? options."
   ([data] (to-json data nil))
   ([data {:keys [faithful? escape-slash?] :or {faithful? true escape-slash? true}}]
-   (json/write-str (notice-first (if faithful? (faithful-json-value data) data))
-                   :escape-slash escape-slash?)))
+   (json/encode (notice-first (if faithful? (faithful-json-value data) data))
+                {:escape-slash? escape-slash?})))
 
 (defn json-result
   "An MCP text content item whose text is DATA encoded by `to-json`, a

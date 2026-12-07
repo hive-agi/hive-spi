@@ -31,6 +31,9 @@ jobs:
       - uses: DeLaGuardo/setup-clojure@13.7.0
         with:
           cli: 1.12.7.1681
+          # babashka runs hive-spi.json-test on its cheshire branch (bb test:bb);
+          # the same version the rows were measured with.
+          bb: 1.13.224
 
       - uses: actions/cache@v6
         with:
@@ -45,3 +48,14 @@ jobs:
 
       - name: Run tests
         run: clojure -M:test
+
+      # The babashka branch of hive-spi.json (cheshire) runs the same golden
+      # rows as the JVM; nothing else exercises it.
+      - name: Run babashka tests
+        run: bb test:bb
+
+      # The ClojureScript branch of every .cljc under src/ is only compiled,
+      # never run (no cljs test runner): this cold compile gate fails on any
+      # warning located in this repository (scripts/cljs-check.sh).
+      - name: ClojureScript compile gate
+        run: scripts/cljs-check.sh

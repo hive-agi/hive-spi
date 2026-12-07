@@ -31,6 +31,7 @@
    [hive-spi.guard.rule]
    [hive-spi.ingest.model]
    [hive-spi.ingest.ports]
+   [hive-spi.json]
    [hive-spi.kanban]
    [hive-spi.kanban.registry]
    [hive-spi.kanban.stub]

@@ -16,7 +16,15 @@
         ;; clojure.data.json — hive-spi.mcp.content encodes MCP text content.
         ;; Already on the classpath through hive-dsl 0.6.2 at this version;
         ;; declared here because hive-spi now requires it directly.
-        org.clojure/data.json {:mvn/version "2.5.2"}}
+        org.clojure/data.json {:mvn/version "2.5.2"}
+
+        ;; jsonista — the JVM backend of hive-spi.json (encode/decode), which
+        ;; hive-spi.mcp.content/to-json delegates to. Pulls jackson-core,
+        ;; jackson-databind and jackson-datatype-jsr310 2.22.3. hive-spi.json
+        ;; needs JsonWriteFeature/ESCAPE_FORWARD_SLASHES and
+        ;; WRITE_HEX_UPPER_CASE (present in jackson-core 2.17.0 through
+        ;; 2.22.3, checked with javap) to keep data.json's bytes on the wire.
+        metosin/jsonista {:mvn/version "1.0.2"}}
 
  :aliases
  {:dev  {:extra-paths ["dev" "test"]
