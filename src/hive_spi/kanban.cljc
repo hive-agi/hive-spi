@@ -94,6 +94,23 @@
    [:map [:err WriteError]]])
 
 ;; =============================================================================
+;; Events (hive-contracts.event-backbone)
+;; =============================================================================
+
+(def card-done-subject
+  "The backbone subject the board's owner publishes when a card moves to
+   done. A worktree component subscribes to it to close the card's
+   worktrees (see hive-spi.worktree)."
+  "hive.v1.kanban.card-done")
+
+(def CardDone
+  "The payload published on `card-done-subject`. Open: a provider may attach
+   more keys (title, tags), and consumers must tolerate them."
+  [:map
+   [:task-id [:string {:min 1}]]
+   [:project-id {:optional true} [:maybe :string]]])
+
+;; =============================================================================
 ;; Protocols
 ;; =============================================================================
 
