@@ -138,7 +138,11 @@
 (m/=> register-all! [:=> [:cat [:map-of :qualified-keyword :any]] [:vector :qualified-keyword]])
 (m/=> deregister-all! [:=> [:cat [:or [:sequential :keyword] [:set :keyword]]] [:vector :keyword]])
 (m/=> registered [:=> [:cat] [:map-of :keyword :any]])
-(m/=> schema [:=> [:cat SchemaRef] CompiledSchema])
+;; `schema` takes ANY value: callers such as help/schema->help-rows hand it
+;; whatever they were given (nil included) inside `attempt` and read the
+;; throw as 'does not resolve'. An unresolvable ref throws malli's own
+;; ::invalid-schema, never a contract error; a returned value is compiled.
+(m/=> schema [:=> [:cat AnyRef] CompiledSchema])
 (m/=> validate [:=> [:cat SchemaRef :any] :boolean])
 (m/=> explain [:=> [:cat SchemaRef :any] [:maybe :map]])
 

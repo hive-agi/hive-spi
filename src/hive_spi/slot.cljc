@@ -141,8 +141,9 @@
    watch fns need is a map whose :state is an atom."
   [x]
   (and (map? x)
-       #?(:clj  (instance? clojure.lang.IAtom (:state x))
-          :cljs (instance? cljs.core/Atom (:state x)))))
+       #?(:clj     (instance? clojure.lang.IAtom (:state x))
+          :cljs    (instance? cljs.core/Atom (:state x))
+          :default (some? (:state x)))))
 
 (def Slot
   "A slot as the constructors build it: a record whose :state is an atom."

@@ -389,7 +389,7 @@
    [:examples {:optional true} [:maybe [:sequential :any]]]
    [:stability {:optional true} [:maybe :keyword]]
    [:effects {:optional true} [:maybe [:set :keyword]]]
-   [:group {:optional true} [:maybe :keyword]]])
+   [:group {:optional true} [:maybe [:or :keyword :string]]]])
 
 (def Manifest
   "A duck-typed capability manifest, as the projections read it."
@@ -422,7 +422,7 @@
    [:status [:enum :capability/declared :capability/undeclared]]
    [:stability :keyword]
    [:effects [:set :keyword]]
-   [:group [:maybe :keyword]]])
+   [:group [:maybe [:or :keyword :string]]]])
 
 (def FlatOpts
   [:maybe [:map
