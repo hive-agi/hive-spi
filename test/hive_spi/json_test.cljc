@@ -182,10 +182,13 @@
      "[label input bytes-with-slash-escaped bytes-with-slash-raw]."
      [[:date-millis      (java.util.Date. 1234)
        "\"1970-01-01T00:00:01.234Z\"" "\"1970-01-01T00:00:01.234Z\""]
-      [:timestamp        (java.sql.Timestamp. 1234)
-       "\"1970-01-01T00:00:01.234Z\"" "\"1970-01-01T00:00:01.234Z\""]
-      [:timestamp-nanos  (doto (java.sql.Timestamp. 1234) (.setNanos 234567891))
-       "\"1970-01-01T00:00:01.234567891Z\"" "\"1970-01-01T00:00:01.234567891Z\""]
+      ;; The babashka native image cannot construct a java.sql.Timestamp
+      ;; (MissingReflectionRegistrationError), so those two rows are JVM only.
+      #?@(:bb []
+          :clj [[:timestamp        (java.sql.Timestamp. 1234)
+                 "\"1970-01-01T00:00:01.234Z\"" "\"1970-01-01T00:00:01.234Z\""]
+                [:timestamp-nanos  (doto (java.sql.Timestamp. 1234) (.setNanos 234567891))
+                 "\"1970-01-01T00:00:01.234567891Z\"" "\"1970-01-01T00:00:01.234567891Z\""]])
       [:instant-nanos    (java.time.Instant/parse "2026-12-07T12:00:00.123456789Z")
        "\"2026-12-07T12:00:00.123456789Z\"" "\"2026-12-07T12:00:00.123456789Z\""]
       [:float-0.1        (float 0.1)        "0.1"     "0.1"]
@@ -240,7 +243,8 @@
       [:throwable       (Throwable. "x")                            "java.lang.Throwable"]
       [:atom            (atom 1)                                    "clojure.lang.Atom"]
       [:delay           (delay 1)                                   "clojure.lang.Delay"]
-      [:var             #'clojure.core/str                          "clojure.lang.Var"]
+      ;; babashka's Vars are sci.lang.Var: refused alike, named by their class.
+      [:var             #'clojure.core/str                          #?(:bb "sci.lang.Var" :clj "clojure.lang.Var")]
       [:class           String                                      "java.lang.Class"]
       [:local-date      (java.time.LocalDate/of 2026 12 7)          "java.time.LocalDate"]
       [:local-date-time (java.time.LocalDateTime/of 2026 12 7 12 0) "java.time.LocalDateTime"]
