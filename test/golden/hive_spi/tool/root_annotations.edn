@@ -1,0 +1,6 @@
+{:a-reader-and-a-writer {},
+ :agreeing-commands {:destructiveHint false, :openWorldHint true},
+ :an-addon-command-says-nothing {:openWorldHint true},
+ :malformed-command {},
+ :no-commands {},
+ :one-read-only-command {:readOnlyHint true, :openWorldHint false}}

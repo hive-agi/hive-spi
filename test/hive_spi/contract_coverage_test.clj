@@ -46,6 +46,7 @@
    "src/hive_spi/schema/typed.cljc"
    "src/hive_spi/schema/typed_contract.cljc"
    "src/hive_spi/time"
+   "src/hive_spi/tool"
    "src/hive_spi/vector"
    "src/hive_spi/wire"
    "src/hive_spi/workflow"

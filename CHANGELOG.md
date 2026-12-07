@@ -24,6 +24,20 @@ contribute a version conflict to a consumer's tree.
 
 ### Added
 
+- `hive-spi.tool.contract` (.cljc): what an MCP tool tells a client beside
+  its inputSchema. Schemas `ToolAnnotations`, `Presentation` and
+  `ResultContract` (an object JSON schema); pure `hints`, `presentation`,
+  `presented` (a tool map's own :title and :annotations over the registered
+  presentation, hint by hint, malformed values dropped, a keyword key beating
+  a string key) and `root-annotations` (a root states a hint only when every
+  command holds it). Two open multimethods: `tool-presentation`, dispatched
+  on the tool name (default nil, so a tool map's own keys stand alone), and
+  `result-contract`, dispatched on [tool command] (default nil), with
+  `output-schema` deriving the JSON Schema. Moved from hive-mcp PR #784 with
+  its golden, property and mutation tests.
+- `hive-spi.tool.conformance` (.cljc): observations of a tool's presentation
+  and of a structured result against its [tool command] contract.
+
 - `hive-spi.agent.spawn-route`: the spawn-route contract between the agent
   backend that owns provider, model and vendor routing (hive-agent) and the
   components that ask it for a route (the hive-mcp spawn path, the agent
