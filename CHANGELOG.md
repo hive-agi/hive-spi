@@ -24,6 +24,18 @@ contribute a version conflict to a consumer's tree.
 
 ### Added
 
+- `hive-spi.worktree`: the worktree contract. `WorktreeRecord`
+  {:repo :path :branch :owner :card :base :created}; the protocol
+  `IOwnerLiveness` (`owner-status` answers :live, :parked, :dead or :unknown,
+  for the owner's whole lineage); `dead?` and `lineage-status` (a parked owner
+  whose successor lives is :live, one unknown link keeps a lineage from being
+  :dead); the backbone subjects `hive.v1.worktree.{entered,left,kept,orphaned}`
+  with their payload schemas; and `conformance`, the cases an adapter must
+  pass. `hive-spi.worktree.registry` is its single slot: the Noop answers
+  :unknown for every owner, and the facade turns a throw or an answer outside
+  the vocabulary into :unknown. Unknown is never read as dead.
+- `hive-spi.kanban/card-done-subject` (`hive.v1.kanban.card-done`) and its
+  payload schema `CardDone` {:task-id :project-id}.
 - A cold ClojureScript compile gate, `scripts/cljs-check.sh`: it compiles
   `dev/hive_spi/cljs_gate.cljc` cold (fresh AOT cache and output directory,
   both under `target/`), a namespace that requires every `.cljc` under `src/`,

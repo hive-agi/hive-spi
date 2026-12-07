@@ -42,6 +42,7 @@ is part of the 1.0 contract.
 | `hive-spi.log.ports`          | `ILogger`                                                                                                                    |
 | `hive-spi.time.ports`         | `IClock`                                                                                                                     |
 | `hive-spi.notify`             | `INotify`                                                                                                                    |
+| `hive-spi.worktree`           | `IOwnerLiveness` (owner :live, :parked, :dead or :unknown, lineage aware); `WorktreeRecord`, the `hive.v1.worktree.*` subjects and their payloads, `conformance`; `.registry` the single slot (Noop answers :unknown) |
 | `hive-spi.slot`               | `ISlot`, `IRegistry`                                                                                                         |
 | `hive-spi.ingest.ports`       | `ISource` (required) + `ISourceHealth`, `IParserRule` (optional); `hive-spi.ingest.model` carries the Document they promise, `hive-spi.ingest.registry` the owner-scoped registry, `hive-spi.ingest.tck` the public conformance kit. Guide: `resources/hive_spi/writing-an-ingest-provider.md` |
 

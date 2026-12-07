@@ -48,7 +48,9 @@
    "src/hive_spi/vector"
    "src/hive_spi/wire"
    "src/hive_spi/workflow"
-   "src/hive_spi/working_memory"])
+   "src/hive_spi/working_memory"
+   "src/hive_spi/worktree.cljc"
+   "src/hive_spi/worktree"])
 
 ;; Empty: kg.protocol, kg.conn-init and workflow.engine now carry malli and
 ;; their own m/=> contracts (cov-w1), so nothing under :paths is exempt.
