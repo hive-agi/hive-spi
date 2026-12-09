@@ -12,6 +12,9 @@
   (:require
    [hive-spi.addon.headless]
    [hive-spi.addon.headless-caps]
+   [hive-spi.agent.spawn-route]
+   [hive-spi.agent.spawn-route.registry]
+   [hive-spi.agent.spawn-route.stub]
    [hive-spi.artifact.record]
    [hive-spi.await.catalog]
    [hive-spi.await.defprotocol-once]
