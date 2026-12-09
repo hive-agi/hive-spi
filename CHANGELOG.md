@@ -24,6 +24,24 @@ contribute a version conflict to a consumer's tree.
 
 ### Added
 
+- `hive-spi.agent.spawn-route`: the spawn-route contract between the agent
+  backend that owns provider, model and vendor routing (hive-agent) and the
+  components that ask it for a route (the hive-mcp spawn path, the agent
+  tool's parameter docs). `ISpawnRouter` (`route-spawn`) resolves a request
+  `{:provider :model :agent-type :spawn-mode}` — provider and model as raw
+  strings — to a hive-dsl.result Result: `{:ok {:provider :model
+  :requested-model? :available-models?}}` or `{:error kw :message str :fix
+  str}`. The optional `ISpawnPreflight` (`preflight`) says whether a provider
+  can serve, and the optional `ISpawnParamDocs` (`param-docs`) carries the
+  model and provider help text a tool description shows.
+  `hive-spi.agent.spawn-route.registry` is its single slot: with nothing
+  installed the Noop passes the request through (`{:ok request}`), refuses
+  nothing and documents nothing, and the facade turns a throw or an answer
+  outside the Result vocabulary into a refusal. The stub
+  (`hive-spi.agent.spawn-route.stub`) and the conformance suite
+  (`hive-spi.agent.spawn-route/conformance`) are the reference router and the
+  law suite that the agent backend and the spawn path reuse in their tests
+  (no with-redefs).
 - `hive-spi.json` (cljc): `encode`, `decode`, `decode-or-nil` and
   `decode-stream` (JVM and babashka), one home for the JSON helpers the fleet
   copies. `encode` writes byte for byte what clojure.data.json 2.5.2 wrote

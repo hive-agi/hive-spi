@@ -43,6 +43,7 @@ is part of the 1.0 contract.
 | `hive-spi.time.ports`         | `IClock`                                                                                                                     |
 | `hive-spi.notify`             | `INotify`                                                                                                                    |
 | `hive-spi.worktree`           | `IOwnerLiveness` (owner :live, :parked, :dead or :unknown, lineage aware); `WorktreeRecord`, the `hive.v1.worktree.*` subjects and their payloads, `conformance`; `.registry` the single slot (Noop answers :unknown) |
+| `hive-spi.agent.spawn-route`  | `ISpawnRouter` (provider, model and vendor routing; a raw-string request in, a hive-dsl.result Result out) + optional `ISpawnPreflight`, `ISpawnParamDocs`; `.registry` the single slot (Noop passes through), `.stub` the reference router, `conformance` the law suite |
 | `hive-spi.slot`               | `ISlot`, `IRegistry`                                                                                                         |
 | `hive-spi.ingest.ports`       | `ISource` (required) + `ISourceHealth`, `IParserRule` (optional); `hive-spi.ingest.model` carries the Document they promise, `hive-spi.ingest.registry` the owner-scoped registry, `hive-spi.ingest.tck` the public conformance kit. Guide: `resources/hive_spi/writing-an-ingest-provider.md` |
 
