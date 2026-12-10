@@ -61,6 +61,8 @@
    [hive-spi.text]
    [hive-spi.time.clock-portable]
    [hive-spi.time.ports]
+   [hive-spi.tool.conformance]
+   [hive-spi.tool.contract]
    [hive-spi.vector.host-services]
    [hive-spi.vector.memory]
    [hive-spi.vector.ports]

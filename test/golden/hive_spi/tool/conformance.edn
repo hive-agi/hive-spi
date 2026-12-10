@@ -1,0 +1,60 @@
+{:obs
+ [{:presentation
+   {:title "Filesystem", :annotations {:destructiveHint true}},
+   :valid-presentation? true,
+   :well-formed-declaration? true}
+  {:presentation
+   {:title "Filesystem", :annotations {:destructiveHint true}},
+   :valid-presentation? true,
+   :well-formed-declaration? false}
+  {:presentation
+   {:title "Filesystem", :annotations {:destructiveHint true}},
+   :valid-presentation? true,
+   :well-formed-declaration? true,
+   :result
+   {:tool "conformance-test/fs",
+    :command "stat",
+    :declared? true,
+    :valid-contract? true,
+    :conforms? true}}
+  {:presentation
+   {:title "Filesystem", :annotations {:destructiveHint true}},
+   :valid-presentation? true,
+   :well-formed-declaration? true,
+   :result
+   {:tool "conformance-test/fs",
+    :command "stat",
+    :declared? true,
+    :valid-contract? true,
+    :conforms? false}}
+  {:presentation
+   {:title "Filesystem", :annotations {:destructiveHint true}},
+   :valid-presentation? true,
+   :well-formed-declaration? true,
+   :result
+   {:tool "conformance-test/fs",
+    :command "rm",
+    :declared? false,
+    :valid-contract? true,
+    :conforms? false}}
+  {:presentation
+   {:title "Filesystem", :annotations {:destructiveHint true}},
+   :valid-presentation? true,
+   :well-formed-declaration? true,
+   :result
+   {:tool "conformance-test/fs",
+    :command "rm",
+    :declared? false,
+    :valid-contract? true,
+    :conforms? true}}
+  {:presentation
+   {:title "Filesystem", :annotations {:destructiveHint true}},
+   :valid-presentation? true,
+   :well-formed-declaration? true,
+   :result
+   {:tool "conformance-test/fs",
+    :command "broken",
+    :declared? true,
+    :valid-contract? false,
+    :conforms? true}}],
+ :conformant? [false true false true]}
