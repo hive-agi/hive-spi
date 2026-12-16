@@ -34,11 +34,20 @@
    :num-tests   200})
 
 (hst/deftrifecta-from-schema requires-vessel-contract
-  hive-spi.swarm.spawn-modes/requires-emacs?
+  hive-spi.swarm.spawn-modes/requires-vessel?
   {:in          sm/ModeRef
    :out         :boolean
-   :rel         (fn [m out] (= out (contains? sm/vessel-modes m)))
-   :golden-path "test/golden/hive_spi/swarm/spawn_modes/requires-emacs.edn"
+   ;; the contract exercises BOTH spellings: the canonical question, the
+   ;; deprecated alias, and the raw legacy key a pre-rename reader of the
+   ;; registry map still reads
+   :rel         (fn [m out]
+                  (and (= out (contains? sm/vessel-modes m))
+                       (= out (sm/requires-emacs? m))
+                       ;; the lookup takes the mode as given, exactly as
+                       ;; requires-vessel? does, so a string spelling is
+                       ;; compared on the same terms as the function
+                       (= out (boolean (get-in (sm/registry) [m :requires-emacs?])))))
+   :golden-path "test/golden/hive_spi/swarm/spawn_modes/requires-vessel.edn"
    :num-tests   200})
 
 (deftest vessel-names-are-the-truth-and-emacs-names-still-answer-test
@@ -63,6 +72,47 @@
         "the deprecated capability name is normalized, never a silent false")
     (is (not (sm/has-capability? :headless :vessel-visible)))
     (is (not (sm/has-capability? :headless :emacs-visible)))))
+
+(deftest vessel-capability-set-carries-both-spellings-test
+  (testing "a reader of the SET gets both names for the vessel-bound core modes"
+    (doseq [m [:claude :vterm]]
+      (is (contains? (sm/capabilities m) :vessel-visible) (pr-str m))
+      (is (contains? (sm/capabilities m) :emacs-visible)
+          (str "the legacy spelling stays in the set for the deprecation window: " m))))
+  (testing "a vessel-free mode carries neither spelling"
+    (doseq [m [:headless :agent-sdk]]
+      (is (not (contains? (sm/capabilities m) :vessel-visible)) (pr-str m))
+      (is (not (contains? (sm/capabilities m) :emacs-visible)) (pr-str m)))))
+
+(deftest register-mode-mirrors-the-renamed-keys-test
+  (testing "an addon spec written with only :requires-vessel? reads under the legacy key"
+    (sm/register-mode! :tmux {:description "vessel-mode spec" :requires-vessel? true
+                              :io-model :buffer :slot-limit 3 :mcp? false
+                              :capabilities #{:kill :vessel-visible}})
+    (try
+      (let [spec (get (sm/registry) :tmux)]
+        (is (true? (:requires-emacs? spec))
+            "a raw reader of the legacy key must not see the mode as editor-free")
+        (is (true? (:requires-vessel? spec)))
+        (is (contains? (:capabilities spec) :emacs-visible)))
+      (finally (sm/deregister-mode! :tmux))))
+  (testing "an addon spec written with only :requires-emacs? reads under the canonical key"
+    (sm/register-mode! :tmux {:description "legacy spec" :requires-emacs? true
+                              :io-model :buffer :slot-limit 3 :mcp? false
+                              :capabilities #{:kill :emacs-visible}})
+    (try
+      (let [spec (get (sm/registry) :tmux)]
+        (is (true? (:requires-vessel? spec)))
+        (is (true? (:requires-emacs? spec)))
+        (is (contains? (:capabilities spec) :vessel-visible)))
+      (finally (sm/deregister-mode! :tmux))))
+  (testing "a spec declaring neither key is stored untouched"
+    (sm/register-mode! :tmux {:description "silent spec" :io-model :buffer})
+    (try
+      (let [spec (get (sm/registry) :tmux)]
+        (is (not (contains? spec :requires-vessel?)))
+        (is (not (contains? spec :requires-emacs?))))
+      (finally (sm/deregister-mode! :tmux)))))
 
 (deftest-golden addon-registration-golden
   "test/golden/hive_spi/swarm/spawn_modes/addon-registration.edn"

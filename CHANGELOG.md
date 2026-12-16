@@ -292,6 +292,18 @@ contribute a version conflict to a consumer's tree.
 
 ### Changed
 
+- `hive-spi.swarm.spawn-modes`: the vessel-neutral rename keeps both spellings
+  live for the deprecation window. `:claude` and `:vterm` carry BOTH
+  `:vessel-visible` and the legacy `:emacs-visible` in their capability set, so
+  a caller reading the set (not only `has-capability?`) still finds the old
+  name; `register-mode!` mirrors `:requires-vessel?` / `:requires-emacs?` and
+  `:vessel-visible` / `:emacs-visible` onto an addon mode spec from whichever
+  one it declared, so a raw reader of the registry map (hive-mcp
+  `config/doctor.clj`, `config/skill.clj`) cannot classify an addon mode as
+  editor-free. `requires-vessel?` is now the contracted subject the trifecta
+  exercises, and its relation also checks the deprecated alias and the raw
+  legacy key.
+
 - `hive-spi.agent.conformance`: the await and cancel cases now require
   `:run/final-cursor` to be the cursor of the last transcript entry, so an
   outcome pointing past the transcript no longer passes. A case about an

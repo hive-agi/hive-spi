@@ -61,7 +61,7 @@
                  :slot-limit    6
                  :mcp?          true
                  :alias-of      nil
-                 :capabilities  #{:interactive :vessel-visible :dispatch :kill :interrupt}}
+                 :capabilities  #{:interactive :vessel-visible :emacs-visible :dispatch :kill :interrupt}}
 
    :vterm       {:description        "Vessel buffer (Emacs vterm first) — raw vterm-mcp backend"
                  :requires-vessel?   true
@@ -70,7 +70,7 @@
                  :slot-limit    6
                  :mcp?          true
                  :alias-of      nil
-                 :capabilities  #{:interactive :vessel-visible :dispatch :kill}}
+                 :capabilities  #{:interactive :vessel-visible :emacs-visible :dispatch :kill}}
 
    ;; === Subprocess / API modes ===
    :headless    {:description        "Abstract headless mode — concrete backend resolved at spawn time via headless-registry (operator config or priority-ranked addon backends)"
@@ -210,7 +210,11 @@
   (get-in (registry) [mode :io-model]))
 
 (defn capabilities
-  "Get the capability set for a mode."
+  "Get the capability set for a mode.
+
+   During the deprecation window the vessel-bound modes carry BOTH the
+   vessel-neutral :vessel-visible and its legacy :emacs-visible, so a caller
+   reading the SET (not only `has-capability?`) still finds the old name."
   [mode]
   (get-in (registry) [mode :capabilities] #{}))
 
@@ -243,16 +247,62 @@
 ;; Runtime Extension (for addons)
 ;; =============================================================================
 
+(defn- mirror-readiness
+  "Return `mode-spec` with BOTH readiness spellings, whichever one the caller
+   wrote, equal to the boolean they meant. A spec written before the
+   vessel-neutral rename carries only :requires-emacs?; one written after it
+   carries only :requires-vessel?. Either way a reader of the raw registry map
+   (hive-mcp config/doctor.clj, config/skill.clj) sees the answer, and cannot
+   classify an addon mode as editor-free because it spelled the key the new
+   way. A spec that declares neither key is returned untouched."
+  [mode-spec]
+  (let [declared (cond (contains? mode-spec :requires-vessel?) (:requires-vessel? mode-spec)
+                       (contains? mode-spec :requires-emacs?)  (:requires-emacs? mode-spec)
+                       :else ::absent)]
+    (if (= ::absent declared)
+      mode-spec
+      (assoc mode-spec
+             :requires-vessel? (boolean declared)
+             :requires-emacs?  (boolean declared)))))
+
+(defn- mirror-capabilities
+  "Return `mode-spec`'s :capabilities with the missing spelling of every
+   renamed capability it declares (see `legacy-capability-aliases`), so a
+   legacy reader of the SET — (contains? (capabilities m) :emacs-visible) —
+   gets the honest answer for an addon mode too, not only for a core one.
+   A spec with no :capabilities is returned untouched."
+  [mode-spec]
+  (let [caps (:capabilities mode-spec)]
+    (if (coll? caps)
+      (let [mirrored (reduce (fn [acc [old new]]
+                               (cond (and (contains? acc old) (not (contains? acc new)))
+                                     (conj acc new)
+                                     (and (contains? acc new) (not (contains? acc old)))
+                                     (conj acc old)
+                                     :else acc))
+                             (set caps)
+                             legacy-capability-aliases)]
+        (if (= mirrored (set caps))
+          mode-spec
+          (assoc mode-spec :capabilities mirrored)))
+      mode-spec)))
+
 (defn register-mode!
   "Register an addon-contributed spawn mode at runtime.
    Called during IAddon initialize! lifecycle.
    Mode-spec follows the same schema as core modes.
    Idempotent: re-registration replaces silently.
 
+   The spec is stored with the vessel-neutral :requires-vessel? key and the
+   :vessel-visible capability AND their deprecated :requires-emacs? /
+   :emacs-visible aliases, mirroring whatever spelling the addon used, so a
+   reader of the old name never sees a mode as editor-free during the
+   deprecation window. See `mirror-readiness` and `mirror-capabilities`.
+
    Returns the mode keyword."
   [mode-kw mode-spec]
   {:pre [(keyword? mode-kw) (map? mode-spec)]}
-  (swap! addon-modes assoc mode-kw mode-spec)
+  (swap! addon-modes assoc mode-kw (-> mode-spec mirror-readiness mirror-capabilities))
   mode-kw)
 
 (defn deregister-mode!
