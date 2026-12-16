@@ -38,9 +38,14 @@
    layer behind the backend.
 
    Each mode has:
-   - :description     Human-readable description
-   - :requires-emacs? Whether this mode needs an Emacs daemon
-   - :io-model        How I/O works (:buffer, :stdin-stdout, :api)
+   - :description       Human-readable description
+   - :requires-vessel?  Whether this mode needs a VESSEL (a host editor/terminal
+                        adapter, e.g. an Emacs daemon or a Vim/VS Code bridge)
+   - :requires-emacs?   DEPRECATED legacy spelling of :requires-vessel?; kept
+                        on every entry so a reader of the old key still gets a
+                        boolean. Read :requires-vessel? (or call
+                        `requires-vessel?`), never this key.
+   - :io-model          How I/O works (:buffer, :stdin-stdout, :api)
    - :slot-limit      Max concurrent instances (nil = unlimited)
    - :mcp?            Visible in MCP tool enums (default true)
    - :alias-of        If this mode is a static alias for another canonical
@@ -48,34 +53,38 @@
                       headless-registry/resolve-default-backend.
    - :capabilities    Set of capability keywords this mode supports"
   (array-map
-   ;; === Emacs-bound modes ===
-   :claude      {:description   "Claude Code terminal — hive-claude bridge (default)"
-                 :requires-emacs? true
+   ;; === Vessel-bound modes (need a host editor/terminal adapter) ===
+   :claude      {:description        "Claude Code terminal — hive-claude bridge (default)"
+                 :requires-vessel?   true
+                 :requires-emacs?    true ;; DEPRECATED alias, see ns docstring
                  :io-model      :buffer
                  :slot-limit    6
                  :mcp?          true
                  :alias-of      nil
-                 :capabilities  #{:interactive :emacs-visible :dispatch :kill :interrupt}}
+                 :capabilities  #{:interactive :vessel-visible :emacs-visible :dispatch :kill :interrupt}}
 
-   :vterm       {:description   "Emacs vterm buffer — raw vterm-mcp backend"
-                 :requires-emacs? true
+   :vterm       {:description        "Vessel buffer (Emacs vterm first) — raw vterm-mcp backend"
+                 :requires-vessel?   true
+                 :requires-emacs?    true ;; DEPRECATED alias, see ns docstring
                  :io-model      :buffer
                  :slot-limit    6
                  :mcp?          true
                  :alias-of      nil
-                 :capabilities  #{:interactive :emacs-visible :dispatch :kill}}
+                 :capabilities  #{:interactive :vessel-visible :emacs-visible :dispatch :kill}}
 
    ;; === Subprocess / API modes ===
-   :headless    {:description   "Abstract headless mode — concrete backend resolved at spawn time via headless-registry (operator config or priority-ranked addon backends)"
-                 :requires-emacs? false
+   :headless    {:description        "Abstract headless mode — concrete backend resolved at spawn time via headless-registry (operator config or priority-ranked addon backends)"
+                 :requires-vessel?   false
+                 :requires-emacs?    false ;; DEPRECATED alias, see ns docstring
                  :io-model      :stdin-stdout
                  :slot-limit    nil
                  :mcp?          true
                  :alias-of      nil
                  :capabilities  #{:dispatch :kill :stdin :stdout-ring}}
 
-   :agent-sdk   {:description   "Claude Agent SDK via subprocess"
-                 :requires-emacs? false
+   :agent-sdk   {:description        "Claude Agent SDK via subprocess"
+                 :requires-vessel?   false
+                 :requires-emacs?    false ;; DEPRECATED alias, see ns docstring
                  :io-model      :stdin-stdout
                  :slot-limit    nil
                  :mcp?          false
@@ -119,17 +128,23 @@
   "Map of mode keyword -> slot limit (nil = unlimited). Core only."
   (into {} (map (fn [[k v]] [k (:slot-limit v)])) core-modes))
 
-(def emacs-modes
-  "Set of modes that require an Emacs daemon."
+(def vessel-modes
+  "Set of modes that require a vessel (a host editor/terminal adapter).
+   Canonical name; `emacs-modes` is the deprecated alias."
   (->> core-modes
-       (filter (fn [[_k v]] (:requires-emacs? v)))
+       (filter (fn [[_k v]] (:requires-vessel? v)))
        (map key)
        set))
 
+(def emacs-modes
+  "DEPRECATED alias of `vessel-modes`. Kept so a caller still reading the old
+   name keeps working; read `vessel-modes` in new code."
+  vessel-modes)
+
 (def headless-modes
-  "Set of modes that do NOT require Emacs (subprocess or API)."
+  "Set of modes that do NOT require a vessel (subprocess or API)."
   (->> core-modes
-       (remove (fn [[_k v]] (:requires-emacs? v)))
+       (remove (fn [[_k v]] (:requires-vessel? v)))
        (map key)
        set))
 
@@ -165,10 +180,23 @@
   [mode]
   (get alias-map mode mode))
 
-(defn requires-emacs?
-  "Does this spawn mode require an Emacs daemon?"
+(defn requires-vessel?
+  "Does this spawn mode require a vessel (a host editor/terminal adapter)?
+
+   A mode spec written before the vessel-neutral rename carries only the
+   legacy :requires-emacs? key, so both keys are read, the canonical one
+   first."
   [mode]
-  (get-in (registry) [mode :requires-emacs?] false))
+  (let [spec (get (registry) mode)]
+    (if (contains? spec :requires-vessel?)
+      (boolean (:requires-vessel? spec))
+      (boolean (:requires-emacs? spec)))))
+
+(defn requires-emacs?
+  "DEPRECATED alias of `requires-vessel?`. Emacs is one vessel: the question
+   this answers is whether the mode needs a vessel, not whether it is Emacs."
+  [mode]
+  (requires-vessel? mode))
 
 (defn slot-limit
   "Get the slot limit for a mode (nil = unlimited)."
@@ -182,14 +210,29 @@
   (get-in (registry) [mode :io-model]))
 
 (defn capabilities
-  "Get the capability set for a mode."
+  "Get the capability set for a mode.
+
+   During the deprecation window the vessel-bound modes carry BOTH the
+   vessel-neutral :vessel-visible and its legacy :emacs-visible, so a caller
+   reading the SET (not only `has-capability?`) still finds the old name."
   [mode]
   (get-in (registry) [mode :capabilities] #{}))
 
+(def legacy-capability-aliases
+  "Capability keywords that were renamed to vessel-neutral spellings, old
+   spelling -> canonical spelling. A caller asking with the old name still
+   gets the honest answer."
+  {:emacs-visible :vessel-visible})
+
 (defn has-capability?
-  "Check if a mode has a specific capability."
+  "Check if a mode has a specific capability.
+
+   A capability spelled with a deprecated name (see `legacy-capability-aliases`)
+   is normalized before the lookup, so `:emacs-visible` and `:vessel-visible`
+   answer the same."
   [mode capability]
-  (contains? (capabilities mode) capability))
+  (contains? (capabilities mode)
+             (get legacy-capability-aliases capability capability)))
 
 (defn mcp-enum
   "Generate MCP JSON schema enum for spawn_mode tool definitions.
@@ -204,16 +247,62 @@
 ;; Runtime Extension (for addons)
 ;; =============================================================================
 
+(defn- mirror-readiness
+  "Return `mode-spec` with BOTH readiness spellings, whichever one the caller
+   wrote, equal to the boolean they meant. A spec written before the
+   vessel-neutral rename carries only :requires-emacs?; one written after it
+   carries only :requires-vessel?. Either way a reader of the raw registry map
+   (hive-mcp config/doctor.clj, config/skill.clj) sees the answer, and cannot
+   classify an addon mode as editor-free because it spelled the key the new
+   way. A spec that declares neither key is returned untouched."
+  [mode-spec]
+  (let [declared (cond (contains? mode-spec :requires-vessel?) (:requires-vessel? mode-spec)
+                       (contains? mode-spec :requires-emacs?)  (:requires-emacs? mode-spec)
+                       :else ::absent)]
+    (if (= ::absent declared)
+      mode-spec
+      (assoc mode-spec
+             :requires-vessel? (boolean declared)
+             :requires-emacs?  (boolean declared)))))
+
+(defn- mirror-capabilities
+  "Return `mode-spec`'s :capabilities with the missing spelling of every
+   renamed capability it declares (see `legacy-capability-aliases`), so a
+   legacy reader of the SET — (contains? (capabilities m) :emacs-visible) —
+   gets the honest answer for an addon mode too, not only for a core one.
+   A spec with no :capabilities is returned untouched."
+  [mode-spec]
+  (let [caps (:capabilities mode-spec)]
+    (if (coll? caps)
+      (let [mirrored (reduce (fn [acc [old new]]
+                               (cond (and (contains? acc old) (not (contains? acc new)))
+                                     (conj acc new)
+                                     (and (contains? acc new) (not (contains? acc old)))
+                                     (conj acc old)
+                                     :else acc))
+                             (set caps)
+                             legacy-capability-aliases)]
+        (if (= mirrored (set caps))
+          mode-spec
+          (assoc mode-spec :capabilities mirrored)))
+      mode-spec)))
+
 (defn register-mode!
   "Register an addon-contributed spawn mode at runtime.
    Called during IAddon initialize! lifecycle.
    Mode-spec follows the same schema as core modes.
    Idempotent: re-registration replaces silently.
 
+   The spec is stored with the vessel-neutral :requires-vessel? key and the
+   :vessel-visible capability AND their deprecated :requires-emacs? /
+   :emacs-visible aliases, mirroring whatever spelling the addon used, so a
+   reader of the old name never sees a mode as editor-free during the
+   deprecation window. See `mirror-readiness` and `mirror-capabilities`.
+
    Returns the mode keyword."
   [mode-kw mode-spec]
   {:pre [(keyword? mode-kw) (map? mode-spec)]}
-  (swap! addon-modes assoc mode-kw mode-spec)
+  (swap! addon-modes assoc mode-kw (-> mode-spec mirror-readiness mirror-capabilities))
   mode-kw)
 
 (defn deregister-mode!
@@ -232,6 +321,7 @@
    `register-mode!` only demands a map."
   [:map
    [:description {:optional true} :string]
+   [:requires-vessel? {:optional true} :boolean]
    [:requires-emacs? {:optional true} :boolean]
    [:io-model {:optional true} :keyword]
    [:slot-limit {:optional true} [:maybe :int]]
@@ -254,6 +344,8 @@
 (tc/ann-op valid-mode?)
 (m/=> resolve-alias [:=> [:cat :any] :any])
 (tc/ann-op resolve-alias)
+(m/=> requires-vessel? [:=> [:cat :any] :boolean])
+(tc/ann-op requires-vessel?)
 (m/=> requires-emacs? [:=> [:cat :any] :boolean])
 (tc/ann-op requires-emacs?)
 (m/=> slot-limit [:=> [:cat :any] [:maybe :int]])
