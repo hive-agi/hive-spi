@@ -33,13 +33,36 @@
    :golden-path "test/golden/hive_spi/swarm/spawn_modes/capabilities.edn"
    :num-tests   200})
 
-(hst/deftrifecta-from-schema requires-emacs-contract
+(hst/deftrifecta-from-schema requires-vessel-contract
   hive-spi.swarm.spawn-modes/requires-emacs?
   {:in          sm/ModeRef
    :out         :boolean
-   :rel         (fn [m out] (= out (contains? sm/emacs-modes m)))
+   :rel         (fn [m out] (= out (contains? sm/vessel-modes m)))
    :golden-path "test/golden/hive_spi/swarm/spawn_modes/requires-emacs.edn"
    :num-tests   200})
+
+(deftest vessel-names-are-the-truth-and-emacs-names-still-answer-test
+  (testing "the canonical view is vessel-modes"
+    (is (= #{:claude :vterm} sm/vessel-modes)))
+  (testing "the deprecated emacs-modes is the same set, not a copy that can drift"
+    (is (= sm/vessel-modes sm/emacs-modes)))
+  (testing "requires-vessel? and its deprecated alias agree for every core mode"
+    (doseq [m sm/all-modes]
+      (is (= (sm/requires-vessel? m) (sm/requires-emacs? m)) (pr-str m))))
+  (testing "a mode spec written with only the legacy key still answers"
+    (sm/register-mode! :ghost {:description "legacy spec" :requires-emacs? true
+                               :io-model :buffer :slot-limit nil :mcp? false
+                               :capabilities #{:kill}})
+    (try
+      (is (true? (sm/requires-vessel? :ghost))
+          "a legacy :requires-emacs? spec is read through the canonical question")
+      (finally (sm/deregister-mode! :ghost))))
+  (testing "the vessel-visible capability answers under both spellings"
+    (is (sm/has-capability? :claude :vessel-visible))
+    (is (sm/has-capability? :claude :emacs-visible)
+        "the deprecated capability name is normalized, never a silent false")
+    (is (not (sm/has-capability? :headless :vessel-visible)))
+    (is (not (sm/has-capability? :headless :emacs-visible)))))
 
 (deftest-golden addon-registration-golden
   "test/golden/hive_spi/swarm/spawn_modes/addon-registration.edn"
