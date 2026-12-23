@@ -234,8 +234,10 @@ your library by itself. Ship a manifest at
  :addon/trust-class  :foss}
 ```
 
-`:shape/lang-tiers` is offered by the host that reads the registry, and
-`:shape/lang-tier` says that your library fills it. In the addon's
+This library's own manifest offers `:shape/lang-tiers`, the registry, and
+`:shape/lang-tier` says that your library fills it. A host that has both on
+its classpath mounts the registry first. hive-addon is not a dependency of
+this library: the host brings it. In the addon's
 `initialize!`, register and report instead of throwing:
 
 ```clojure

@@ -1,0 +1,19 @@
+{:addon/id           "hive.shape.contracts"
+ :addon/kind         :addon
+ :addon/type         :native
+ :addon/init-ns      "hive-shape.lang.addon"
+ :addon/init-fn      "addon-ctor"
+ :addon/capabilities #{:shape/lang-tiers :health-reporting}
+ :addon/description  "The language-tier registry: where a tier library registers a language and a host looks it up"
+ :addon/extension-points
+ [{:extension/capability  :shape/lang-tier
+   :extension/summary     "One language tier: how a host parses, renders, edits, verifies and optionally indexes source in that language."
+   :extension/port        "hive-shape.lang.schema/LangTier"
+   :extension/registry    "hive-shape.lang.registry/register!"
+   :extension/cardinality :cardinality/many
+   :extension/stability   :stability/experimental
+   :extension/since       "0.1.0"
+   :extension/docs        "hive_shape/writing-a-tier.md"}]
+ :addon/license      "MIT"
+ :addon/maturity     :experimental
+ :addon/trust-class  :foss}
