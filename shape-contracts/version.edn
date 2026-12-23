@@ -1,0 +1,5 @@
+{:lib      io.github.hive-agi/hive-shape-contracts
+ :license  {:name "MIT" :url "https://opensource.org/licenses/MIT"}
+ :scm-url  "https://github.com/hive-agi/hive-spi"
+ :src-dirs ["src" "resources"]
+ :publish  :clojars}
