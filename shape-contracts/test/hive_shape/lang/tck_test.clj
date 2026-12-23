@@ -141,6 +141,31 @@
     (is (str/includes? (detail-of r :render/parse-round-trips) "line 1")
         "the detail must name the line that diverged, not a character offset")))
 
+(deftest the-reference-parser-places-each-declaration-at-its-def-line
+  (let [source-lines (str/split-lines ref/sample)]
+    (doseq [{:keys [name line]} (:decls (ref/parse ref/sample))]
+      (is (= (str "def " name) (nth source-lines (dec line)))))))
+
+(defn parse-without-lines [source]
+  (update (ref/parse source) :decls #(mapv (fn [d] (dissoc d :line)) %)))
+
+(defn parse-with-lines-in-metadata [source]
+  (update (ref/parse source) :decls
+          #(mapv (fn [d] (with-meta (dissoc d :line) {:line (:line d)})) %)))
+
+(defn parse-with-names-of-its-own [source]
+  (update (ref/parse source) :decls
+          #(mapv (fn [d] (set/rename-keys d {:name :my/name})) %)))
+
+(deftest a-declaration-that-cannot-be-found-by-name-is-caught
+  (let [law     :parse/named-declarations-state-their-line
+        verdict (fn [sym] (tck/conform (mutant [:parse] sym) fixture))]
+    (is (not (contains? (failed-laws (verdict 'hive-shape.lang.tck-test/parse-with-lines-in-metadata)) law)))
+    (is (str/includes? (detail-of (verdict 'hive-shape.lang.tck-test/parse-without-lines) law)
+                       "\"greet\""))
+    (is (str/includes? (detail-of (verdict 'hive-shape.lang.tck-test/parse-with-names-of-its-own) law)
+                       ":my/name"))))
+
 (defn validate-that-accepts-everything
   "A validate that gates nothing."
   [_x]

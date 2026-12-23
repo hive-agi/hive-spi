@@ -79,6 +79,16 @@ would end the plan.
 Lines are 1-based. Edit functions take source text and answer source text.
 They never write a file; the host does.
 
+`:parse` answers a map with `:decls`, the top-level declarations in order. The
+entries are your own data, but a host finds a declaration by name through
+these keys, spelled without a namespace:
+
+- `:name` on the entry. An entry without a name, such as an import block,
+  leaves it out.
+- `:line`, the declaration's first line, on the entry or in its metadata.
+- `:container`, for a member only: the class, type or receiver it belongs to.
+  On the entry or in its metadata.
+
 ## 3. The laws
 
 A descriptor that names `identity` at every entry has the right shape and

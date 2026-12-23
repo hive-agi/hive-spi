@@ -291,6 +291,28 @@
                                    contract-arities)]
                      (or (empty? bad) {:detail (pr-str (vec bad))})))}])
 
+(defn- decl-line
+  "The line a parsed declaration states, on itself or in its metadata."
+  [decl]
+  (or (:line decl) (:line (meta decl))))
+
+(defn- address-verdict
+  "Whether a host can find `decls` by name, as a law's answer."
+  [decls]
+  (let [named    (filter :name decls)
+        unplaced (remove (comp pos-int? decl-line) named)]
+    (cond
+      (empty? named)
+      {:detail (str "no entry of :decls states a :name. A host finds a declaration "
+                    "by :name and :line, and a member also by :container. Keys of "
+                    "the first entry: " (pr-str (keys (first decls))))}
+
+      (seq unplaced)
+      {:detail (str "no positive :line on " (pr-str (mapv :name (take 5 unplaced)))
+                    ", neither on the entry nor in its metadata")}
+
+      :else true)))
+
 (def behaviour-laws
   "Laws over one source string, run in memory."
   [{:law/id      :verify/accepts-the-fixture
@@ -433,6 +455,17 @@
                                              (inc i) ". source: " (pr-str a) " render: " (pr-str b)
                                              ". Anything the parser drops is deleted by the next "
                                              "rewrite that passes through it."))})))))}
+
+   {:law/id      :parse/named-declarations-state-their-line
+    :law/rung    :rung/behaviour
+    :law/needs   #{[:parse]}
+    :law/inputs  #{:source}
+    :law/summary "parse answers :decls whose named entries carry :name and :line, so a declaration is found by name."
+    :law/check   (fn [{:keys [fixture] :as ctx}]
+                   (let [parsed (call ctx [:parse] (:source fixture))]
+                     (if (failed? parsed)
+                       {:detail (str "parse refused the fixture: " (pr-str parsed))}
+                       (address-verdict (:decls parsed)))))}
 
    {:law/id      :validate/refuses-a-value-that-is-not-a-node
     :law/rung    :rung/behaviour

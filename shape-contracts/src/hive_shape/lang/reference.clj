@@ -33,23 +33,33 @@
 ;; Parse and render: the two halves of the round-trip law
 ;; =============================================================================
 
+(defn- blocks
+  "The declarations of `source` as `[start-line lines]`, in order."
+  [source]
+  (let [blocks (map str/split-lines (str/split (str/trimr source) #"\n\n"))
+        starts (reductions + 1 (map (comp inc count) blocks))]
+    (remove (fn [[_ lines]] (every? str/blank? lines))
+            (map vector starts blocks))))
+
+(defn- block->decl
+  "One `[start-line lines]` as a declaration. `:line` is the line of its
+   `def`, below the doc block."
+  [[start lines]]
+  (let [doc (vec (take-while #(str/starts-with? % "#") lines))
+        [head & body] (drop (count doc) lines)]
+    {:doc  doc
+     :name (str/trim (subs head 4))
+     :line (+ start (count doc))
+     :body (mapv #(subs % 2) body)}))
+
 (defn parse
-  "Reference source -> {:decls [{:doc [line] :name string :body [line]}]}.
+  "Reference source -> {:decls [{:doc [line] :name string :line n :body [line]}]}.
 
    The inverse of `render-file`. Every byte of the input reaches the answer:
    a parser that drops a doc comment is a parser whose next round-trip deletes
    it, which is the failure `:render/parse-round-trips` exists to catch."
   [source]
-  (let [chunks (->> (str/split (str/trimr source) #"\n\n")
-                    (remove str/blank?))]
-    {:decls (mapv (fn [chunk]
-                    (let [ls (str/split-lines chunk)
-                          doc (vec (take-while #(str/starts-with? % "#") ls))
-                          [head & body] (drop (count doc) ls)]
-                      {:doc doc
-                       :name (str/trim (subs head 4))
-                       :body (mapv #(subs % 2) body)}))
-                  chunks)}))
+  {:decls (mapv block->decl (blocks source))})
 
 (defn render
   "One declaration -> source text, without a trailing newline."
