@@ -484,6 +484,22 @@
                      (or (empty? bad)
                          {:detail (str "accepted non-ImportOps " (pr-str (vec bad)))})))}])
 
+(defn- label-verdict
+  "Whether a host can index nodes carrying `labels`, as a law's answer."
+  [labels]
+  (let [unknown (remove (set ls/index-labels) labels)]
+    (cond
+      (seq unknown)
+      {:detail (str "unknown labels " (pr-str (vec (sort-by str (distinct unknown))))
+                    ". A host drops every row whose label is not one of "
+                    (pr-str ls/index-labels) ", spelled exactly so.")}
+
+      (and (seq labels) (every? #{"Other"} labels))
+      {:detail (str "all " (count labels) " nodes are labelled \"Other\", so the "
+                    "index holds no definition.")}
+
+      :else true)))
+
 (def module-laws
   "Laws over one module root on disk. These shell out to the language's own tools."
   [{:law/id      :index/probe-answers-without-indexing
@@ -513,6 +529,14 @@
                        (or (ls/valid-index-answer? a)
                            {:detail (pr-str (mapv #(select-keys % [:path :value])
                                                   (:errors (ls/explain-index-answer a))))}))))}
+
+   {:law/id      :index/labels-are-in-the-vocabulary
+    :law/rung    :rung/module
+    :law/needs   #{[:index]}
+    :law/inputs  #{:root}
+    :law/summary "Every node's label is a word hosts know, and some node is a definition."
+    :law/check   (fn [{:keys [fixture] :as ctx}]
+                   (label-verdict (map :label (:nodes (call ctx [:index] (:root fixture) {})))))}
 
    {:law/id      :index/node-ids-are-unique
     :law/rung    :rung/module

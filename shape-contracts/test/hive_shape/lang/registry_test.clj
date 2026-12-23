@@ -124,6 +124,13 @@
   (testing "a node without its module half is refused: edges resolve through it"
     (is (not (ls/valid-index-answer?
               (update-in index-answer [:nodes 0] dissoc :module)))))
+  (testing "a label is a word of the vocabulary, in its own spelling"
+    (are [valid? label] (= valid? (ls/valid-index-answer?
+                                   (assoc-in index-answer [:nodes 0 :label] label)))
+      true  "Class"
+      true  "Other"
+      false "class"
+      false "Store"))
   (testing "errors are stated, never omitted"
     (is (not (ls/valid-index-answer? (dissoc index-answer :errors))))))
 

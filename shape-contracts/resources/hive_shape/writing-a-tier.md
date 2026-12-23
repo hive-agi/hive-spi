@@ -142,6 +142,21 @@ A law whose entry your tier omits, or whose fixture input is missing, is
 **skipped** and listed in `:skips` with the reason. It does not count as a
 pass, so read `:rungs` and `:skips` before you believe `:ok true`.
 
+### The labels of an index
+
+A node's `:label` says what kind of declaration it is. A host maps the word to
+its own kinds and drops a row whose word it does not know, so the list is
+closed and the spelling matters: `Function`, `Method`, `Struct`, `Interface`,
+`Type`, `Class`, `Variable`, `Constant`, `Module`, `Other`.
+
+Use the nearest word: a trait is an `Interface`, an enum or an alias is a
+`Type`, a port or a macro you call is a `Function`. `Other` is for a
+declaration that is none of these, such as an import. It is in the list
+because the alternatives are worse: a wrong kind misleads the reader, and a
+row left out hides that your parser saw something. A host does not index an
+`Other` row as a definition, so an index that answers nothing else fails the
+law.
+
 ### Laws of your own
 
 ```clojure

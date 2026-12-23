@@ -231,6 +231,56 @@
       (is (not (contains? (failed-laws r) :tier/arities-match-the-contract))))))
 
 ;; =============================================================================
+;; Module-rung mutants: an index a host could not use
+;; =============================================================================
+
+(defn- index-of
+  "An IndexAnswer for a module of two declarations, labelled `labels`."
+  [root labels]
+  {:root     root
+   :language :reference
+   :packages [{:module "m" :dir "" :name "m" :files 1 :test-files 0}]
+   :nodes    (vec (map-indexed
+                   (fn [i label]
+                     {:id (str "m/d" i) :label label :name (str "d" i) :module "m"
+                      :file "m.ref" :line (inc i) :end-line (inc i)
+                      :exported true :test false})
+                   labels))
+   :edges    [{:from "m/d0" :to "m/d1" :rel :calls}]
+   :errors   []
+   :stats    {}})
+
+(defn- indexing
+  "The report of the reference tier, indexing with the function at `sym`."
+  [sym]
+  (tck/conform (assoc tier :index sym) (assoc fixture :root "any")))
+
+(defn index-with-good-labels [root opts]
+  (if (:probe? opts) {:available? true} (index-of root ["Function" "Other"])))
+
+(defn index-with-lower-case-labels [root opts]
+  (if (:probe? opts) {:available? true} (index-of root ["function" "Class"])))
+
+(defn index-of-nothing-but-other [root opts]
+  (if (:probe? opts) {:available? true} (index-of root ["Other" "Other"])))
+
+(deftest an-index-in-the-vocabulary-conforms
+  (let [r (indexing 'hive-shape.lang.tck-test/index-with-good-labels)]
+    (is (:ok r) (str/join "\n" (tck/explain r)))
+    (is (contains? (ran-laws r) :index/labels-are-in-the-vocabulary))))
+
+(deftest a-label-outside-the-vocabulary-is-caught-by-name
+  (let [r      (indexing 'hive-shape.lang.tck-test/index-with-lower-case-labels)
+        detail (detail-of r :index/labels-are-in-the-vocabulary)]
+    (is (contains? (failed-laws r) :index/conforms-to-index-answer))
+    (is (str/includes? detail "[\"function\"]") "the wrong word is named, the right one is not")
+    (is (str/includes? detail "\"Function\"") "and the accepted words are listed")))
+
+(deftest an-index-without-one-definition-is-caught
+  (is (= #{:index/labels-are-in-the-vocabulary}
+         (failed-laws (indexing 'hive-shape.lang.tck-test/index-of-nothing-but-other)))))
+
+;; =============================================================================
 ;; The law set is open
 ;; =============================================================================
 

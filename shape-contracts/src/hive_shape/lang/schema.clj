@@ -244,6 +244,20 @@
 ;; What an :index entry answers
 ;; =============================================================================
 
+(def index-labels
+  "The words an IndexNode's `:label` is chosen from, spelled exactly so.
+
+   A label names the KIND of a declaration, never its name. `Other` is for a
+   declaration that is none of the kinds, such as an import: a host does not
+   index it as a definition, and the tier says so instead of guessing."
+  ["Function" "Method" "Struct" "Interface" "Type" "Class" "Variable"
+   "Constant" "Module" "Other"])
+
+(def IndexLabel
+  "One of `index-labels`. Closed: a host maps each word onto its own kinds and
+   drops a row whose word it does not know."
+  (into [:enum] index-labels))
+
 (def IndexNode
   "One addressable declaration a tier's indexer found.
 
@@ -252,7 +266,7 @@
    the edges resolve through. `:file` is RELATIVE to the indexed root."
   [:map
    [:id          :string]
-   [:label       :string]
+   [:label       IndexLabel]
    [:name        :string]
    [:module      :string]
    [:file        :string]
