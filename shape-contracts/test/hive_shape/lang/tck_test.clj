@@ -157,6 +157,15 @@
   (update (ref/parse source) :decls
           #(mapv (fn [d] (set/rename-keys d {:name :my/name})) %)))
 
+(defn parse-to-a-bare-vector [source]
+  (:decls (ref/parse source)))
+
+(deftest a-parse-without-decls-is-caught
+  (is (str/includes? (detail-of (tck/conform (mutant [:parse] 'hive-shape.lang.tck-test/parse-to-a-bare-vector)
+                                             fixture)
+                                :parse/named-declarations-state-their-line)
+                     "not a map with :decls")))
+
 (deftest a-declaration-that-cannot-be-found-by-name-is-caught
   (let [law     :parse/named-declarations-state-their-line
         verdict (fn [sym] (tck/conform (mutant [:parse] sym) fixture))]
@@ -288,6 +297,20 @@
 
 (defn index-of-nothing-but-other [root opts]
   (if (:probe? opts) {:available? true} (index-of root ["Other" "Other"])))
+
+(defn index-without-edges [root opts]
+  (cond-> (index-with-good-labels root opts)
+    (not (:probe? opts)) (assoc :edges [])))
+
+(defn index-with-malformed-imports [root opts]
+  (cond-> (index-with-good-labels root opts)
+    (not (:probe? opts)) (assoc :edges [{:from "m" :to "n" :kind :import}])))
+
+(deftest a-module-without-edges-cannot-hide-malformed-ones
+  (is (= #{:index/the-fixture-has-an-edge}
+         (failed-laws (indexing 'hive-shape.lang.tck-test/index-without-edges))))
+  (is (= #{:index/conforms-to-index-answer :index/edge-sources-resolve-to-nodes}
+         (failed-laws (indexing 'hive-shape.lang.tck-test/index-with-malformed-imports)))))
 
 (deftest an-index-in-the-vocabulary-conforms
   (let [r (indexing 'hive-shape.lang.tck-test/index-with-good-labels)]

@@ -144,7 +144,8 @@ Know these laws before you write code, because they shape the design:
   line is exactly the declaration's name, and `:end-col` is exclusive. An
   off-by-one here makes a rename corrupt every call site.
 - **`:index/edge-sources-resolve-to-nodes`.** An edge may point at something
-  outside the module. It may not start there.
+  outside the module. It may not start there. The module at `:root` needs at
+  least one edge, or this law has nothing to check.
 - **`:validate/refuses-a-value-that-is-not-a-node`.** A check that accepts
   everything checks nothing.
 

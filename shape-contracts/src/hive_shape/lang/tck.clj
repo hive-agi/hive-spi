@@ -463,9 +463,15 @@
     :law/summary "parse answers :decls whose named entries carry :name and :line, so a declaration is found by name."
     :law/check   (fn [{:keys [fixture] :as ctx}]
                    (let [parsed (call ctx [:parse] (:source fixture))]
-                     (if (failed? parsed)
+                     (cond
+                       (failed? parsed)
                        {:detail (str "parse refused the fixture: " (pr-str parsed))}
-                       (address-verdict (:decls parsed)))))}
+
+                       (not (and (map? parsed) (contains? parsed :decls)))
+                       {:detail (str "parse answered a " (.getSimpleName (class parsed))
+                                     ", not a map with :decls")}
+
+                       :else (address-verdict (:decls parsed)))))}
 
    {:law/id      :validate/refuses-a-value-that-is-not-a-node
     :law/rung    :rung/behaviour
@@ -581,6 +587,16 @@
                          dupes (->> nodes (map :id) frequencies (filter #(> (val %) 1)) (map key))]
                      (or (empty? dupes)
                          {:detail (str "duplicate node ids: " (pr-str (vec (take 5 dupes))))})))}
+
+   {:law/id      :index/the-fixture-has-an-edge
+    :law/rung    :rung/module
+    :law/needs   #{[:index]}
+    :law/inputs  #{:root}
+    :law/summary "The fixture module yields at least one edge, so the edge laws measure something."
+    :law/check   (fn [{:keys [fixture] :as ctx}]
+                   (or (boolean (seq (:edges (call ctx [:index] (:root fixture) {}))))
+                       {:detail (str "the index answered no edge. Point :root at a module where "
+                                     "one file imports another, or one declaration uses another.")}))}
 
    {:law/id      :index/edge-sources-resolve-to-nodes
     :law/rung    :rung/module
