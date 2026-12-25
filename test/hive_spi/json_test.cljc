@@ -224,9 +224,15 @@
        (in-zone "America/Bahia"
                 #(is (= "\"1969-12-31T03:00:00Z\"" (json/encode (java.sql.Date. 0))))))
      (testing "a Date map KEY is its toString, as data.json's key-fn str writes it"
-       (in-zone "America/Bahia"
-                #(is (= "{\"Wed Dec 31 21:00:00 GMT-03:00 1969\":1}"
-                        (json/encode {(java.util.Date. 0) 1})))))))
+       ;; The wall clock is literal; the zone's short name is asked of the JDK,
+       ;; because it differs between versions (BRT on 21, GMT-03:00 on 27).
+       ;; Through java.time: babashka does not allow TimeZone/getDisplayName.
+       (let [zone-name (.format (java.time.format.DateTimeFormatter/ofPattern "zzz" java.util.Locale/US)
+                                (.atZone (java.time.Instant/ofEpochMilli 0)
+                                         (java.time.ZoneId/of "America/Bahia")))]
+         (in-zone "America/Bahia"
+                  #(is (= (str "{\"Wed Dec 31 21:00:00 " zone-name " 1969\":1}")
+                          (json/encode {(java.util.Date. 0) 1}))))))))
 
 #?(:clj
    (defn- refusal
