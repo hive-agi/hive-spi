@@ -40,13 +40,18 @@ jobs:
           path: |
             ~/.m2/repository
             ~/.gitlibs
-          key: cljdeps-${{ hashFiles('deps.edn') }}
+          key: cljdeps-${{ hashFiles('deps.edn', 'shape-contracts/deps.edn') }}
           restore-keys: cljdeps-
 
       - name: Freeze check
         run: clojure -T:build freeze-check
 
       - name: Run tests
+        run: clojure -M:test
+
+      # The module released by release-shape-contracts.yml has its own deps.edn.
+      - name: Run shape-contracts tests
+        working-directory: shape-contracts
         run: clojure -M:test
 
       # The babashka branch of hive-spi.json (cheshire) runs the same golden
