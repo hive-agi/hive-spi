@@ -3,8 +3,8 @@
 ;; where the JVM runs it with jsonista. Same rows, one file.
 {:paths ["src" "test"]
  :mvn/repos {"hive-gitea" {:url "https://gitea.hive-mcp.com/api/packages/hive-agi/maven"}}
- :deps {metosin/malli {:mvn/version "0.20.3"}
-        io.github.hive-agi/hive-dsl {:mvn/version "0.6.2"}}
+ :deps {metosin/malli {:mvn/version "0.20.4"}
+        io.github.hive-agi/hive-dsl {:mvn/version "0.8.4"}}
  :tasks
  {test:bb {:doc "hive-spi.json-test under babashka (cheshire backend)"
            :requires ([clojure.test :as t])
