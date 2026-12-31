@@ -50,6 +50,15 @@ is part of the 1.0 contract.
 A protocol marked *optional* is one an implementation may leave unextended:
 callers must probe with `satisfies?` rather than assume it.
 
+## Modules
+
+A module has its own `deps.edn`, version and jar. Depending on `hive-spi` does
+not pull it in.
+
+| Folder | Artifact | What it is |
+|---|---|---|
+| [`shape-contracts/`](shape-contracts/README.md) | `io.github.hive-agi/hive-shape-contracts` | The language-tier contract: what a code tool needs from a programming language, with a test kit and a guide for writing a tier |
+
 ## Injection points
 
 Two shapes, for two different questions.
