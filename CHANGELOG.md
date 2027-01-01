@@ -24,6 +24,13 @@ contribute a version conflict to a consumer's tree.
 
 ### Added
 
+- `hive-spi.guard.okf` (.cljc): a GuardRule as one Open Knowledge Format v0.2
+  concept document, as data. Pure `rule->okf-doc` and `okf-doc->rule` round
+  trip every GuardRule; the body's `guard-rule` fence is authoritative and the
+  frontmatter `guard` block (phases, verdict, predicates, harness, project and
+  agent-kind scope) is a derived index, refused when it disagrees. Schemas
+  `OkfGuardDoc`, `Frontmatter`, `GuardBlock`, `Verified`, `Source`. Profile:
+  `docs/okf-guard-profile.md`. YAML and file I/O stay with the caller.
 - `hive-spi.tool.contract` (.cljc): what an MCP tool tells a client beside
   its inputSchema. Schemas `ToolAnnotations`, `Presentation` and
   `ResultContract` (an object JSON schema); pure `hints`, `presentation`,

@@ -30,6 +30,7 @@
    [hive-spi.embeddings.ports]
    [hive-spi.guard.decision]
    [hive-spi.guard.event]
+   [hive-spi.guard.okf]
    [hive-spi.guard.ports]
    [hive-spi.guard.rule]
    [hive-spi.ingest.model]
