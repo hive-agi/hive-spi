@@ -342,18 +342,48 @@
                :when (not= a b)]
            {:key k :frontmatter (get fm-block k) :rule (get derived k)}))))
 
+(def ^:private fence-open-re #"(?m)^```guard-rule[ \t]*$")
+
+(defn- fenced-forms
+  "Every EDN form in fence text `text`, or nil when a stray closing delimiter
+   ends the reading early. The newline keeps a trailing comment from hiding
+   the end marker."
+  [text]
+  (let [forms (edn/read-string (str "[" text "\n" ::end "]"))]
+    (when (= ::end (peek forms)) (pop forms))))
+
+(defn- body-rule-map
+  "The one rule map of `body`, unvalidated. Throws :okf/missing-rule or
+   :okf/multiple-rules, with `guard` (the frontmatter block) in the data."
+  [body guard]
+  (let [text    (or (extract-rule-edn body)
+                    (fail :okf/missing-rule "No ```guard-rule fence in the body"
+                          {:guard guard}))
+        fences  (count (re-seq fence-open-re body))
+        _       (when (> fences 1)
+                  (fail :okf/multiple-rules "A GuardRule document holds exactly one guard-rule fence"
+                        {:guard guard :fences fences}))
+        forms   (fenced-forms text)]
+    (when-not (and (= 1 (count forms)) (map? (first forms)))
+      (fail :okf/multiple-rules "A guard-rule fence holds exactly one rule map"
+            {:guard guard :forms (count forms)}))
+    (first forms)))
+
 (defn okf-doc->rule
   "OkfGuardDoc -> validated GuardRule. Pure.
 
    Frontmatter keys may be keywords or strings (whatever the YAML codec
-   produced). The rule is read from the body's ```guard-rule fence, which
-   must hold exactly one rule map.
+   produced). The rule is read from the body's ```guard-rule fence. The body
+   must have exactly one such fence, holding exactly one rule map; comments
+   around the map are fine.
 
    FAIL-LOUD, ex-info :error one of
      :okf/not-a-guard-rule  — `type` is not GuardRule (callers skip these)
      :okf/invalid-doc       — frontmatter does not conform (explanation)
      :okf/missing-rule      — no ```guard-rule fence in the body
-     :okf/multiple-rules    — the fence holds a vector, not one map
+     :okf/multiple-rules    — a second ```guard-rule fence, or a fence whose
+                              content is not exactly one map (a second form,
+                              a vector of rules, nothing)
      :okf/guard-mismatch    — frontmatter `guard` disagrees with the rule
      :guard/invalid-rule    — the fenced rule is not a GuardRule"
   [doc]
@@ -364,18 +394,11 @@
     (when-not (valid-doc? doc)
       (fail :okf/invalid-doc "Invalid OKF GuardRule document"
             {:explanation (explain-doc doc)}))
-    (let [text (or (extract-rule-edn (:body doc))
-                   (fail :okf/missing-rule "No ```guard-rule fence in the body"
-                         {:guard (:guard fm)}))
-          raw  (edn/read-string text)]
-      (when-not (map? raw)
-        (fail :okf/multiple-rules "A GuardRule document holds exactly one rule map"
-              {:guard (:guard fm) :read-type (str (type raw))}))
-      (let [rule (r/guard-rule raw)]
-        (when-let [diffs (guard-block-disagreement (:guard fm) rule)]
-          (fail :okf/guard-mismatch "Frontmatter guard block disagrees with the rule"
-                {:rule-id (:rule/id rule) :diffs (vec diffs)}))
-        rule))))
+    (let [rule (r/guard-rule (body-rule-map (:body doc) (:guard fm)))]
+      (when-let [diffs (guard-block-disagreement (:guard fm) rule)]
+        (fail :okf/guard-mismatch "Frontmatter guard block disagrees with the rule"
+              {:rule-id (:rule/id rule) :diffs (vec diffs)}))
+      rule)))
 
 ;;; ===========================================================================
 ;;; Bundle files

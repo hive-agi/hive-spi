@@ -223,6 +223,41 @@
       (is (= :guard/invalid-rule
              (thrown-error #(okf/rule->okf-doc (dissoc no-ai-attribution :rule/verdict))))))))
 
+(defn- read-body [body]
+  (okf/okf-doc->rule (assoc (okf/rule->okf-doc silent-catch-form) :body body)))
+
+(defn- fence [& content]
+  (str "```guard-rule\n" (str/join "\n" content) "\n```\n"))
+
+(deftest a-second-fence-is-refused
+  (let [one (fence (pr-str silent-catch-form))]
+    (testing "a second fence, another rule or the same one"
+      (is (= :okf/multiple-rules
+             (thrown-error #(read-body (str one "\n" (fence (pr-str no-ai-attribution)))))))
+      (is (= :okf/multiple-rules (thrown-error #(read-body (str one "\n" one))))))
+    (testing "a second fence that is never closed"
+      (is (= :okf/multiple-rules
+             (thrown-error #(read-body (str one "\n```guard-rule\n"
+                                            (pr-str no-ai-attribution) "\n"))))))))
+
+(deftest a-second-form-in-the-fence-is-refused
+  (let [rule (pr-str silent-catch-form)]
+    (testing "a second map"
+      (is (= :okf/multiple-rules
+             (thrown-error #(read-body (fence rule (pr-str no-ai-attribution)))))))
+    (testing "a second map behind a stray closing delimiter"
+      (is (= :okf/multiple-rules
+             (thrown-error #(read-body (fence rule "]" (pr-str no-ai-attribution)))))))
+    (testing "no form at all"
+      (is (= :okf/multiple-rules (thrown-error #(read-body (fence ";; nothing"))))))))
+
+(deftest comments-around-the-fenced-rule-still-read
+  (let [rule (pr-str silent-catch-form)]
+    (is (= (r/guard-rule silent-catch-form)
+           (read-body (fence rule ";; a trailing comment"))
+           (read-body (fence (str rule " ; same line")))
+           (read-body (fence ";; a leading comment" rule))))))
+
 (deftest a-hand-authored-body-fence-is-found-after-free-prose
   (let [doc  (okf/rule->okf-doc session-reminder)
         body (str "# Why\n\nBecause.\n\n```clojure\n(not a rule)\n```\n\n"

@@ -101,8 +101,9 @@ enforced another.
 
 The body has free markdown prose (the human definition of the rule) followed by exactly one fenced
 code block with the info string `guard-rule`. That block holds one GuardRule map in EDN. Hive memory
-entries use the same fence, so a block can move between memory and a bundle without edits. A
-vector of rules inside the fence is refused (`:okf/multiple-rules`): each concept holds one rule.
+entries use the same fence, so a block can move between memory and a bundle without edits. Each
+concept holds one rule: a second `guard-rule` fence, a second form in the fence or a vector of
+rules is refused (`:okf/multiple-rules`). Comments in the fence are allowed.
 
 Writers produce the canonical form (`canonical-rule`). Keys follow the order id, phases,
 harnesses, projects, agent-kinds, match, verdict, enabled?, examples, reason, citations, and any
